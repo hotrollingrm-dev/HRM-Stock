@@ -3,7 +3,7 @@
    BACKEND=gas      : forwards to the Google Apps Script web app (GAS_URL) with the shared key (GAS_KEY = Script Property WEB_KEY)
    Supabase (v3.76)  : set SUPABASE_DB_URL → Officer moves the data in Settings › ย้ายไป Supabase; until then every call still goes to Google.
                       BACKEND=supabase forces the database (skip the switch flag). /api/_sb = move tools + 5-min tick · /api/_file = scans · /api/_line = LINE webhook
-   TEAM_CODE        : team password — every data call needs the signed cookie from POST /api/team_login (30 days) */
+   TEAM_CODE        : team password — every data call needs the signed cookie from POST /api/team_login (180 days) */
 const crypto = require('crypto');
 let webpush = null; try { webpush = require('web-push'); } catch (e) { }
 const NAME_RE = /^[a-z][a-z0-9_]{0,48}$/;
@@ -29,7 +29,7 @@ async function viaSb(name, body, req) {
   return out;
 }
 async function route(name, body, req) { return (await useSb()) ? viaSb(name, body, req) : viaGas(name, body, req); }
-const COOKIE = 'hrm_team', DAYS = 30;
+const COOKIE = 'hrm_team', DAYS = 180;
 
 /* ---------- team gate ---------- */
 const teamCode = () => String(process.env.TEAM_CODE || '').trim();
