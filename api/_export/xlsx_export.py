@@ -198,10 +198,54 @@ def write_xlsx(path, months_data, blank=False, title=""):
             if b < nblocks - 1:
                 ws.row_breaks.append(Break(id=h + BLOCK - 1))
         ws.print_area = f"A1:AJ{FIRST + nblocks * BLOCK - 2}"
+    _tank_sheet(wb, months_data, blank)
     wb.remove(tpl)
     wb.active = 0
     wb.save(path)
     return path
+
+
+def _tank_sheet(wb, months_data, blank):
+    """v3.90 · extra sheet for accounting: real Tank readings vs book (A3 sheets keep the book value)."""
+    rows = []
+    for mg in months_data:
+        for m in mg.get("materials") or []:
+            for t in m.get("tank_reads") or []:
+                rows.append((mg["month"], m, t))
+    if blank or not rows:
+        return
+    from openpyxl.styles import Border, Side
+    ws = wb.create_sheet("Tank")
+    thin = Side(style="thin", color="FFB7BEC6")
+    box = Border(left=thin, right=thin, top=thin, bottom=thin)
+    ws["A1"] = "ยอดจริงใน Tank เทียบยอดบัญชี (TANK READING vs BOOK)"
+    ws["A1"].font = Font(name="Tahoma", size=14, bold=True)
+    ws["A2"] = "ยอดบัญชี = ยกมา + รับ − ใช้ (ใช้ในชีต A3 / ส่งบัญชี) · ยอดวัดจริง = อ่านจากถังจริง · ส่วนต่าง = วัดจริง − บัญชี ณ วันที่วัด"
+    ws["A2"].font = Font(name="Tahoma", size=10, color="FF6B7280")
+    head = ["เดือน", "Material", "วันที่วัด", "ยอดบัญชี", "ยอดวัดจริง", "ส่วนต่าง", "หน่วย", "ผู้วัด", "หมายเหตุ"]
+    for i, h in enumerate(head, 1):
+        c = ws.cell(4, i, h)
+        c.font = Font(name="Tahoma", size=11, bold=True, color="FFFFFFFF")
+        c.fill = PatternFill("solid", fgColor="FF0B7EA3")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = box
+    r = 5
+    for month, m, t in rows:
+        d = str(t.get("date") or "")[:10]
+        vals = [month, m.get("name"), d, _num(t.get("book")), _num(t.get("qty")), None, m.get("unit"), t.get("by"), t.get("note")]
+        for i, v in enumerate(vals, 1):
+            c = ws.cell(r, i, v)
+            c.font = Font(name="Tahoma", size=11)
+            c.border = box
+            if i in (4, 5, 6):
+                c.number_format = '#,##0.###;[Red]-#,##0.###'
+                c.alignment = Alignment(horizontal="right")
+        ws.cell(r, 6, f"=E{r}-D{r}")
+        r += 1
+    for col, w in zip("ABCDEFGHI", (10, 18, 12, 14, 14, 13, 8, 12, 32)):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A5"
+    ws.page_setup.orientation = "landscape"
 
 
 # ---------------------------------------------------------------- PDF
