@@ -77,10 +77,11 @@ def _col_widths(tpl):
     return {c: w for c, w in out.items() if c <= 36}
 
 
-def _print_scale(tpl):
+def _print_scale(tpl, extra=None):
     """Largest whole % at which row 1 + one 37-row block fits A3 landscape (1190 × 842 pt, small margins)."""
     cw = _col_widths(tpl)
-    width_pt = sum((cw.get(c, 9.14) * 7 + 5) * 0.75 for c in range(1, 37))
+    cw.update(extra or {})
+    width_pt = sum((cw.get(c, 9.14) * 7 + 5) * 0.75 for c in range(1, 38))
     height_pt = sum(tpl.row_dimensions[r].height or 15 for r in range(1, FIRST + BLOCK - 1))
     s = min((1190.55 - 0.5 * 72) / width_pt, (841.89 - 0.6 * 72) / height_pt)
     return max(10, min(100, int(s * 100) - 1))
@@ -104,11 +105,17 @@ def write_xlsx(path, months_data, blank=False, title=""):
         ws = wb.create_sheet(_sheet_name(month, multi_year))
         for c, w in _col_widths(tpl).items():            # template stores ranges (C:D, E:F …) — expand them
             ws.column_dimensions[get_column_letter(c)].width = w
+        # v3.91 · tank materials get one extra column "วัดจริง (Tank)" — the thin gap column after their slot is widened
+        tank_slots = {i for i in range(6) for b in range(nblocks)
+                      if b * 6 + i < len(mats) and mats[b * 6 + i].get("is_tank")}
+        wide = {COLS[i] + 5: TANK_W for i in tank_slots}
+        for c, w in wide.items():
+            ws.column_dimensions[get_column_letter(c)].width = w
         ws.page_setup.paperSize = 8                   # A3
         ws.page_setup.orientation = "landscape"
         # one block per A3 sheet: fixed scale + manual page breaks (Excel ignores breaks when "Fit to" is on)
         ws.page_margins = PageMargins(left=0.25, right=0.25, top=0.3, bottom=0.3, header=0, footer=0)
-        ws.page_setup.scale = _print_scale(tpl)
+        ws.page_setup.scale = _print_scale(tpl, wide)
         ws.print_options.horizontalCentered = True
         ws.sheet_view.zoomScale = 70
 
@@ -167,7 +174,9 @@ def write_xlsx(path, months_data, blank=False, title=""):
                     if not m or blank:
                         continue
                     L = get_column_letter
-                    rc, tc, uc, bc, oc = (L(c + k) for k in range(5))
+                    ok_ = 5 if m.get("is_tank") else 4          # tank slot: OPS moves one column right, วัดจริง sits at c+4
+                    rc, tc, uc, bc = (L(c + k) for k in range(4))
+                    oc = L(c + ok_)
                     x = m["days"][d - 1]
                     if x["rcv"] is not None:
                         ws.cell(r, c, _num(x["rcv"]))
@@ -179,17 +188,21 @@ def write_xlsx(path, months_data, blank=False, title=""):
                         ops_src = oc
                     if ops_src == oc and b == 0:
                         if mg["ops"].get(d) or mg["ops"].get(str(d)):
-                            ws.cell(r, c + 4, mg["ops"].get(d) or mg["ops"].get(str(d)))
+                            ws.cell(r, c + ok_, mg["ops"].get(d) or mg["ops"].get(str(d)))
                     else:
-                        ws.cell(r, c + 4, f'=IF({ops_src}{FIRST + 3 + d}="","",{ops_src}{FIRST + 3 + d})')
+                        ws.cell(r, c + ok_, f'=IF({ops_src}{FIRST + 3 + d}="","",{ops_src}{FIRST + 3 + d})')
                 if m and not blank:
                     s = h + 35
                     first, lastr = h + 4, h + 3 + nd
                     ws.cell(s, c, f"=SUM({L(c)}{first}:{L(c)}{lastr})")
                     ws.cell(s, c + 2, f"=SUM({L(c + 2)}{first}:{L(c + 2)}{lastr})")
+            for i, c in enumerate(COLS):
+                idx = b * 6 + i
+                if idx < len(mats) and mats[idx].get("is_tank"):
+                    _tank_col(ws, h, c, mats[idx], nd, blank)
             rows = list(range(h, h + 36)) + ([1] if b == 0 else [])
             for r in rows:                    # never show "####" when a number is wider than its column
-                for c in range(1 if r > h + 3 or r == 1 else 2, 37):
+                for c in range(1 if r > h + 3 or r == 1 else 2, 38):
                     cell = ws.cell(r, c)
                     al = cell.alignment
                     if cell.has_style and not al.shrink_to_fit:
@@ -197,12 +210,54 @@ def write_xlsx(path, months_data, blank=False, title=""):
                                                    text_rotation=al.text_rotation, indent=al.indent, shrink_to_fit=True)
             if b < nblocks - 1:
                 ws.row_breaks.append(Break(id=h + BLOCK - 1))
-        ws.print_area = f"A1:AJ{FIRST + nblocks * BLOCK - 2}"
+        ws.print_area = f"A1:{'AK' if 5 in tank_slots else 'AJ'}{FIRST + nblocks * BLOCK - 2}"
     _tank_sheet(wb, months_data, blank)
     wb.remove(tpl)
     wb.active = 0
     wb.save(path)
     return path
+
+
+TANK_W = 8.3
+
+
+def _tank_col(ws, h, c, m, nd, blank):
+    """Tank slot gets 6 columns: วัดจริง (Tank) at c+4 right after คงเหลือ (บัญชี), OPS moves to c+5 (the widened gap column);
+    the measured value on the days a reading was recorded (other days left blank to write by hand),
+    and the latest gap of the month on the sum row."""
+    t = c + 5
+    for r in range(h, h + 3):                     # name + reorder + order lines span the new column too
+        for rng in [g for g in ws.merged_cells.ranges if g.min_row == r and g.min_col == c and g.max_col == c + 4]:
+            ws.unmerge_cells(str(rng))
+        ws.cell(r, t)._style = copy.copy(ws.cell(r, c + 4)._style)
+        ws.merge_cells(start_row=r, start_column=c, end_row=r, end_column=t)
+    for r in range(h + 3, h + 36):                # c+4 becomes วัดจริง (style of คงเหลือ), OPS moves to c+5
+        ws.cell(r, t)._style = copy.copy(ws.cell(r, c + 4)._style)
+        ws.cell(r, c + 4)._style = copy.copy(ws.cell(r, c + 3)._style)
+    ws.cell(h + 3, c + 3, "คงเหลือบัญชี")
+    ws.cell(h + 3, c + 4, "วัดจริง Tank")
+    ws.cell(h + 3, t, "OPS")
+    t = c + 4
+    blue = Font(name=ws.cell(h + 4, c + 3).font.name or "Tahoma", size=ws.cell(h + 4, c + 3).font.size or 11,
+                bold=True, color="FF0B5FA5")
+    if blank:
+        return
+    by_day = {}
+    for x in m.get("tank_reads") or []:
+        d = str(x.get("date") or "")[:10]
+        if len(d) == 10:
+            by_day[int(d[8:10])] = x
+    for d, x in by_day.items():
+        if 1 <= d <= nd:
+            cell = ws.cell(h + 3 + d, t, _num(x["qty"]))
+            cell.font = blue
+    reads = m.get("tank_reads") or []
+    if reads:
+        g = reads[-1].get("diff")
+        if g is None:
+            g = float(reads[-1]["qty"]) - float(reads[-1]["book"])
+        cell = ws.cell(h + 35, t, ("ต่าง +" if g > 0 else "ต่าง ") + _n(g))
+        cell.font = Font(name=blue.name, size=blue.size, bold=True, color="FF1E9A5A" if g > 0 else "FFD93A40" if g < 0 else "FF6B7280")
 
 
 def _tank_sheet(wb, months_data, blank):

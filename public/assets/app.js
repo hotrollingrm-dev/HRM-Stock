@@ -1,4 +1,4 @@
-const HRM_BUILD={v:"3.90",d:"2026-12-02"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
+const HRM_BUILD={v:"3.91",d:"2026-12-02"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
       <div class="tg2-l">
         <form class="tg2-glass tg-f" autocomplete="on">
           <div class="tg2-top"><span class="tg2-mark">${typeof art=="function"?art("logo",26):""}</span><span class="tg2-pill">HRM STOCK</span></div>
@@ -2773,6 +2773,43 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();
 })();
 
+/* ===== patch 0219-tank-ui.js ===== */
+/* v3.91 · TK — one look for "ยอดบัญชี | ยอดจริงใน Tank" everywhere
+   split(t, {name, unit, size:'lg'|'md'|'ph', foot}) → two compartments + the gap badge on the seam
+   pill(t, unit) → compact two-segment chip for table rows
+   t = tank info from the API: {book_now, est, diff, date, age, due, material_id} */
+window.TK = (() => {
+  const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtN(Math.abs(v));
+  const cls = v => Math.abs(v) < 1e-9 ? 'z' : v > 0 ? 'p' : 'n';
+  const ago = a => a == null ? '' : a <= 0 ? 'วัดวันนี้' : a === 1 ? 'วัดเมื่อวาน' : 'วัดเมื่อ ' + a + ' วันก่อน';
+  const IC_BOOK = '<svg class="tsc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5a2 2 0 0 1 2 2V19a.5.5 0 0 1-.5.5H6.5A1.5 1.5 0 0 1 5 18z"/><path d="M5 18a1.5 1.5 0 0 1 1.5-1.5h12"/><path d="M8.5 8.5h6M8.5 11.5h4"/></svg>';
+  const IC_TANK = '<svg class="tsc-ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="6.5" ry="2"/><path d="M5.5 5.5v13c0 1.1 2.9 2 6.5 2s6.5-.9 6.5-2v-13"/><path d="M5.5 12.5c1.6.9 3.7 1.3 6.5 1.3s4.9-.4 6.5-1.3"/></svg>';
+  const WAVE = '<svg class="tsc-wave" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path class="w2" d="M0 22 C60 8 120 34 200 20 S330 6 400 18 V60 H0z"/><path class="w1" d="M0 30 C70 18 140 42 210 28 S340 16 400 28 V60 H0z"/></svg>';
+  function split(t, o = {}) {
+    const u = esc(o.unit || ''), size = o.size || 'md';
+    const st = t.due ? `<span class="tsc-st due"><i></i>ถึงรอบวัด · ${ago(t.age)}</span>` : `<span class="tsc-st">${ago(t.age)}</span>`;
+    const foot = o.foot === false ? '' : `<div class="tsc-ft"><span>ยอดจริง = ยอดบัญชีวันนี้ ${sg(t.diff)} (ส่วนต่างจากการวัด ${fmtD(t.date)})</span>
+      <button class="btn ${t.due ? 'btn-primary' : 'btn-ghost'} sm" data-tkrec="${t.material_id}">${ic('plus', 'sm')}บันทึกยอดวัด</button></div>`;
+    return `<div class="tsc ${size}${t.due ? ' due' : ''}">
+      ${o.name ? `<div class="tsc-hd"><b class="tsc-nm">${esc(o.name)}</b>${st}</div>` : ''}
+      <div class="tsc-sp">
+        <div class="tsc-h book">
+          <div class="tsc-lb">${IC_BOOK}<span>ยอดบัญชี<em>BOOK · ส่งบัญชี / A3</em></span></div>
+          <div class="tsc-n"><b class="num">${fmtN(t.book_now)}</b><i>${u}</i></div>
+          <small>ยกมา + รับเข้า − ใช้ไป</small>
+        </div>
+        <div class="tsc-h real">${WAVE}
+          <div class="tsc-lb"><span>ยอดจริงใน Tank<em>ACTUAL · วัด ${fmtD(t.date)}</em></span>${IC_TANK}</div>
+          <div class="tsc-n"><b class="num">${fmtN(t.est)}</b><i>${u}</i></div>
+          <small>วัดจริงล่าสุด − ใช้ไปหลังวัด</small>
+        </div>
+        <div class="tsc-gap ${cls(t.diff)}"><small>ส่วนต่าง</small><b class="num">${sg(t.diff)}</b><i>${u}</i></div>
+      </div>${foot}</div>`;
+  }
+  const pill = (t, unit, o = {}) => `<span class="tsp${o.block ? ' blk' : ''}" title="ยอดจริงประมาณจากการวัด ${fmtD(t.date)}"><span class="b"><em>บัญชี</em><b class="num">${fmtN(t.book_now)}</b></span><span class="r"><em>Tank</em><b class="num">${fmtN(t.est)}</b></span><span class="g ${cls(t.diff)} num">${sg(t.diff)}</span></span>`;
+  return { split, pill, sg, cls, ago };
+})();
+
 /* ===== patch 022-tank.js ===== */
 /* v3.89 · two balances for tank materials (e.g. SRR-104)
    ยอดบัญชี = opening + received − used (unchanged; A3, accounting, reorder alerts all keep using it)
@@ -2781,14 +2818,18 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
   if (typeof PAGES === 'undefined' || !PAGES.stock) return;
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + fmtN(Math.abs(v));
   const cls = v => Math.abs(v) < 1e-9 ? 'z' : v > 0 ? 'p' : 'n';
-  const line = r => { const t = r.tank; if (!t) return '';
-    return `<div class="tk-line" title="วัดจริงล่าสุด ${fmtD(t.date)} โดย ${esc(t.by)}"><i></i>วัดจริง <b class="num">${fmtN(t.est)}</b> · <span class="tk-d ${cls(t.diff)} num">${sg(t.diff)}</span><small>${fmtD(t.date)}</small></div>`; };
+  const age = d => Math.round((pd(App.today) - pd(String(d).slice(0, 10))) / 864e5);
+  const full = (t, mid) => { const a = age(t.date); return Object.assign({ material_id: mid, age: a, due: a >= 7 }, t); };
+  const line = r => r.tank ? `<div class="tk-line2">${TK.pill(full(r.tank, r.id), r.unit)}</div>` : '';
   // stock list: second line under the balance
   const deco = () => {
     const rows = document.querySelectorAll('#srows .rrow[data-mid]'); if (!rows.length || !PAGES.stock.list) return;
     const by = {}; PAGES.stock.list.forEach(r => by[r.id] = r);
+    const list = document.querySelector('#srows'), host = list && list.previousElementSibling ? list.previousElementSibling : list, T = PAGES.stock.list.filter(r => r.tank);
+    if (T.length && host && !document.querySelector('[data-tks]'))
+      host.insertAdjacentHTML('beforebegin', `<section class="tke" data-tks>${T.map(r => TK.split(full(r.tank, r.id), { name: r.name, unit: r.unit, size: 'md' })).join('')}</section>`);
     rows.forEach(el => { const r = by[el.dataset.mid]; const cell = el.querySelector('.levelcell');
-      if (!r || !r.tank || !cell || cell.querySelector('.tk-line')) return;
+      if (!r || !r.tank || !cell || cell.querySelector('.tk-line2')) return;
       cell.insertAdjacentHTML('beforeend', line(r)); el.classList.add('has-tk');
       const v = cell.querySelector('.v'); if (v && !v.querySelector('.tk-bk')) v.insertAdjacentHTML('afterbegin', '<span class="tk-bk">บัญชี</span>'); });
   };
@@ -2802,13 +2843,8 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
   const box = d => { const m = d.material, t = d.tank, u = esc(m.unit || '');
     if (!t) return `<div class="tk-box tk-empty"><div><b>ยอดจริงใน Tank</b><small>ยังไม่เคยบันทึก · ใช้เมื่อยอดในถังจริงไม่ตรงกับยอดบัญชี</small></div><button class="btn btn-tonal sm" data-tkrec="${m.id}">${ic('plus', 'sm')}บันทึกยอดวัดจริง</button></div>`;
     const h = (t.history || []).map(x => `<tr><td>${fmtD(x.date)}</td><td class="r num">${fmtN(x.qty)}</td><td class="r num muted">${fmtN(x.book)}</td><td class="r num tk-d ${cls(x.diff)}">${sg(x.diff)}</td><td class="muted">${esc(x.by)}${x.note ? ' · ' + esc(x.note) : ''}</td>${App.officer ? `<td><button class="icon-btn sm" data-tkdel="${x.id}" aria-label="ลบ">${ic('x', 'sm')}</button></td>` : '<td></td>'}</tr>`).join('');
-    return `<div class="tk-box">
-      <div class="tk-two">
-        <div class="tk-k"><small>ยอดบัญชี<span class="en">BOOK · ส่งบัญชี / A3</span></small><b class="num">${fmtN(t.book_now)}</b><i>${u}</i></div>
-        <div class="tk-k real"><small>ยอดจริงใน Tank<span class="en">ACTUAL · ประมาณจากการวัด ${fmtD(t.date)}</span></small><b class="num">${fmtN(t.est)}</b><i>${u}</i></div>
-        <div class="tk-k gap ${cls(t.diff)}"><small>ส่วนต่าง<span class="en">ACTUAL − BOOK</span></small><b class="num">${sg(t.diff)}</b><i>${u}</i></div>
-        <button class="btn btn-primary sm" data-tkrec="${m.id}">${ic('plus', 'sm')}บันทึกยอดวัดจริง</button>
-      </div>
+    return `<div class="tk-box tk-box2">
+      ${TK.split(full(t, m.id), { name: m.name, unit: m.unit, size: 'md' })}
       <details class="tk-h"${t.n > 1 ? '' : ' open'}><summary>ประวัติการวัด ${t.n} ครั้ง · ล่าสุดโดย ${esc(t.by)}</summary>
       <table><thead><tr><th>วันที่วัด</th><th class="r">วัดจริง</th><th class="r">บัญชีวันนั้น</th><th class="r">ต่าง</th><th>ผู้วัด</th><th></th></tr></thead><tbody>${h}</tbody></table></details>
     </div>`; };
@@ -2857,16 +2893,7 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
   api = async function (t, ...a) { const v = await raw(t, ...a); if (t === 'dashboard' && v) { D = v; window.__tkDash = v; } return v; };
   const tanks = d => (d || D || {}).tanks || [];
 
-  // one compact card: two numbers side by side, gap, last measured, record button
-  const card = (t, phone) => `<div class="tkd ${t.due ? 'due' : ''} ${phone ? 'ph' : ''}">
-      <div class="tkd-h"><b>${esc(t.name)}</b><span class="tkd-ago">${t.due ? `<i class="tkd-dot"></i>ถึงรอบวัด · ` : ''}${ago(t.age)}</span></div>
-      <div class="tkd-v">
-        <div><small>ยอดบัญชี<em>BOOK</em></small><b class="num">${fmtN(t.book_now)}</b></div>
-        <div class="real"><small>ยอดจริงใน Tank<em>ACTUAL</em></small><b class="num">${fmtN(t.est)}</b></div>
-        <div class="gap ${cls(t.diff)}"><small>ส่วนต่าง<em>GAP</em></small><b class="num">${sg(t.diff)}</b></div>
-      </div>
-      <div class="tkd-f"><span>${esc(t.unit || '')} · ยอดจริงประมาณจากการวัด ${fmtD(t.date)}</span><button class="btn ${t.due ? 'btn-primary' : 'btn-ghost'} sm" data-tkrec="${t.material_id}">${ic('plus', 'sm')}บันทึกยอดวัด</button></div>
-    </div>`;
+  const card = (t, phone) => TK.split(t, { name: t.name, unit: t.unit, size: phone ? 'ph' : 'lg' });
   const block = (d, phone) => { const L = tanks(d); if (!L.length) return '';
     return `<section class="tkd-wrap${phone ? ' ph' : ''}" data-tkd><div class="tkd-t"><b>ยอดใน Tank</b><small>TANK · บัญชี vs วัดจริง</small></div>${L.map(t => card(t, phone)).join('')}</section>`; };
 
@@ -2898,6 +2925,18 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
       if (side) side.insertAdjacentHTML('afterbegin', x); else if (sec) sec.insertAdjacentHTML('afterend', x); else el.insertAdjacentHTML('beforeend', x);
       return r; };
   }
+  // stock entry (computer): split card above the ledger, chip under the material name
+  if (typeof PAGES !== 'undefined' && PAGES.entry) {
+    const E = PAGES.entry.render;
+    PAGES.entry.render = async function (el, ...a) { const r = await E.call(this, el, ...a);
+      try { if (this.mode !== 'day') return r;
+        const d = D || (App.dash ? await App.dash() : null), L = tanks(d); if (!L.length) return r;
+        const led = el.querySelector('.card.ledger'); if (!led || el.querySelector('[data-tke]')) return r;
+        led.insertAdjacentHTML('beforebegin', `<section class="tke" data-tke>${L.map(t => TK.split(t, { name: t.name + ' · ยอดวันนี้', unit: t.unit, size: 'md' })).join('')}</section>`);
+        L.forEach(t => { const tr = el.querySelector(`#lg tr[data-id="${t.material_id}"] .mat-w>div`); if (tr && !tr.querySelector('.tsp')) tr.insertAdjacentHTML('beforeend', TK.pill(t, t.unit, { block: true })); });
+      } catch (x) { }
+      return r; };
+  }
   // phone: Home card (Officer + Operator) and a second line on stock rows
   if (typeof MOff !== 'undefined') {
     if (MOff.pHome) { const P = MOff.pHome;
@@ -2907,9 +2946,96 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
     const deco = () => { const L = MOff._stock; if (!L) return;
       document.querySelectorAll('.mo-stk[data-mat]:not(.tk-on)').forEach(b => { const m = L.find(x => x.id == b.dataset.mat); b.classList.add('tk-on');
         if (!m || !m.tank) return; const v = b.querySelector('.v'); if (!v) return;
-        v.insertAdjacentHTML('afterbegin', '<span class="tk-bk">บัญชี</span>');
-        v.insertAdjacentHTML('beforeend', `<span class="tk-mo">จริง <b class="num">${fmtN(m.tank.est)}</b> <i class="tk-d ${cls(m.tank.diff)}">${sg(m.tank.diff)}</i></span>`); }); };
+        const tx = b.querySelector('.t'); if (!tx) return;
+        const a = Math.round((pd(App.today) - pd(String(m.tank.date).slice(0, 10))) / 864e5);
+        tx.insertAdjacentHTML('beforeend', TK.pill(Object.assign({ material_id: m.id, age: a, due: a >= 7 }, m.tank), m.unit, { block: true }));
+        v.insertAdjacentHTML('afterbegin', '<span class="tk-bk">บัญชี</span>'); }); };
     new MutationObserver(deco).observe(document.documentElement, { childList: true, subtree: true });
   }
+})();
+
+/* ===== patch 024-a3-tank.js ===== */
+/* v3.91 · A3 sheet: tank materials (month_get is_tank) get one extra column "วัดจริง Tank" right after
+   "คงเหลือ (บัญชี)"; OPS moves one column right. The page keeps its exact A3 width: every column on that
+   page is narrowed by the same factor. Measured days are printed, other days stay blank for handwriting.
+   Sum row of the new column = latest gap of the month (วัดจริง − บัญชี). Pages without tank items are untouched. */
+(() => {
+  if (typeof A3 === 'undefined') return;
+  const base = A3.sheet, MM = 1.6459904321738426;
+  const W = { a: 3.3, rcv: 7.7, tot: 7.1, used: 8.43, bal: 8.3, ops: 8.43, gap: .6, tank: 8.3 };
+  const nf = v => v == null || v === '' ? '' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v);
+  const es = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const UL = { L: 'Liter', Pail: 'Pails', Drum: 'Drums', Roll: 'Rolls', Box: 'Box' };
+  const ul = (u, q) => UL[u] ? (q === 1 && u !== 'L' ? u : UL[u]) : u || '';
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const CSS = `<style>.a3 .tkh{color:#0B5FA5}.a3 .a3h td.h2{font-size:6.6pt;line-height:1.02;white-space:normal}.a3 td.h2 span{display:block}.a3 .tkv{color:#0B5FA5;font-weight:700}.a3 .tks.p{color:#1E7A45}.a3 .tks.n{color:#C62828}</style>`;
+
+  function sheet(f, o = {}) {
+    const mats = f.materials.slice(0, 6);
+    if (!mats.some(m => m && m.is_tank)) return base(f, o);
+    while (mats.length < 6) mats.push(null);
+    const blank = !!o.blank, today = o.today || '';
+    const [Y, Mo] = f.month.split('-').map(Number), label = `${MON[Mo - 1]} ${Y}`, nd = f.days;
+    const upto = today.slice(0, 7) === f.month ? +today.slice(8, 10) : today.slice(0, 7) > f.month ? nd : 0;
+    const k = mats.filter(m => m && m.is_tank).length;
+    const per = W.rcv + W.tot + W.used + W.bal + W.ops + W.gap, total = W.a + 6 * per;
+    const sc = total / (total + k * W.tank), mm = v => (v * sc * MM).toFixed(2) + 'mm';
+    const now = new Date(), upd = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    const span = m => m && m.is_tank ? 6 : 5;
+    const empty = m => `<td colspan="${span(m)}"></td><td class="gap"></td>`;
+    let cg = `<col style="width:${mm(W.a)}">`;
+    mats.forEach(m => { cg += `<col style="width:${mm(W.rcv)}"><col style="width:${mm(W.tot)}"><col style="width:${mm(W.used)}"><col style="width:${mm(W.bal)}">${m && m.is_tank ? `<col style="width:${mm(W.tank)}">` : ''}<col style="width:${mm(W.ops)}"><col style="width:${mm(W.gap)}">`; });
+    const title = o.title !== undefined ? o.title : A3.title();
+    let h = `<table><colgroup>${cg}</colgroup>`;
+    h += `<tr class="a3u"><td></td><td colspan="2" style="text-align:right">UPDATE :</td><td colspan="2" style="text-align:left">${blank ? '' : upd}</td><td colspan="6"></td><td colspan="14" class="a3t">${es(title || '')}</td><td colspan="${11 + k}"></td></tr>`;
+    h += `<tr class="a3n"><td class="b mon" rowspan="4"><div>${label}</div></td>`;
+    mats.forEach(m => { h += m ? `<td class="b mh fit" colspan="${span(m)}" style="background:#${es(m.a3_color || 'FFCC99')}"><span>${es(m.name)}</span></td>` : '<td class="mh" colspan="5"></td>'; h += '<td class="gap"></td>'; });
+    h += '</tr>';
+    for (const line of ['rp', 'oq']) {
+      h += '<tr class="a3l">';
+      mats.forEach(m => { if (!m) { h += empty(m); return; }
+        const t = line === 'rp' ? `จำนวนคงเหลือที่ต้องสั่ง : ${nf(m.reorder_point)} ${ul(m.unit, m.reorder_point)}` : `จำนวนที่สั่งซื้อ : ${nf(m.order_qty)} ${ul(m.unit, m.order_qty)}${m.moq && m.moq === m.order_qty ? ' (MOQ)' : ''}`;
+        h += `<td class="b fit" colspan="${span(m)}"><span>${es(t)}</span></td><td class="gap"></td>`; });
+      h += '</tr>';
+    }
+    h += '<tr class="a3h">';
+    mats.forEach(m => { h += !m ? empty(m) : m.is_tank
+      ? '<td class="b">รับสินค้า</td><td class="b">ทั้งหมด</td><td class="b">ใช้ไป</td><td class="b h2"><span>คงเหลือ</span><span>(บัญชี)</span></td><td class="b h2 tkh"><span>วัดจริง</span><span>(Tank)</span></td><td class="b">OPS</td><td class="gap"></td>'
+      : '<td class="b">รับสินค้า</td><td class="b">ทั้งหมด</td><td class="b">ใช้ไป</td><td class="b">คงเหลือ</td><td class="b">OPS</td><td class="gap"></td>'; });
+    h += '</tr>';
+    const byDay = m => { const r = {}; (m.tank_reads || []).forEach(x => { const d = String(x.date || ''); if (d.slice(0, 7) === f.month) r[+d.slice(8, 10)] = x; }); return r; };
+    const reads = mats.map(m => m && m.is_tank ? byDay(m) : null);
+    const wrap = v => v === '' ? '' : `<span>${v}</span>`;
+    for (let d = 1; d <= 31; d++) {
+      h += `<tr class="a3d"><td class="b dn${d > nd ? ' x' : ''}">${d <= nd ? d : ''}</td>`;
+      mats.forEach((m, i) => {
+        if (!m) { h += empty(m); return; }
+        const tk = m.is_tank;
+        if (d > nd) { h += '<td class="b x"></td>'.repeat(span(m)) + '<td class="gap"></td>'; return; }
+        if (blank) { h += `<td class="b"></td><td class="b"></td><td class="b"></td><td class="b${d === nd ? ' end' : ''}"></td>${tk ? '<td class="b"></td>' : ''}<td class="b"></td><td class="gap"></td>`; return; }
+        const x = m.days[d - 1], shown = d <= upto, ops = f.ops[d] || '', r = tk && reads[i][d];
+        h += `<td class="b rcv fit">${wrap(nf(x.rcv))}</td><td class="b tot fit ${d === 1 ? 'first' : ''}">${wrap(shown || d === 1 ? nf(x.total) : '')}</td><td class="b fit">${wrap(nf(x.used))}</td><td class="b bal fit${d === nd ? ' end' : ''}">${wrap(shown ? nf(x.bal) : '')}</td>`
+          + (tk ? `<td class="b fit tkv">${wrap(r ? nf(r.qty) : '')}</td>` : '')
+          + `<td class="b ops fit"><span>${es(ops)}</span></td><td class="gap"></td>`;
+      });
+      h += '</tr>';
+    }
+    h += '<tr class="a3s"><td class="b"></td>';
+    mats.forEach(m => {
+      if (!m) { h += empty(m); return; }
+      const tkc = () => { const L = m.tank_reads || [], r = L[L.length - 1]; if (!r || blank) return '<td class="b"></td>';
+        const g = r.diff != null ? r.diff : r.qty - r.book; return `<td class="b fit tks ${g > 0 ? 'p' : g < 0 ? 'n' : ''}"><span>ต่าง ${g > 0 ? '+' : ''}${nf(g)}</span></td>`; };
+      h += blank ? '<td class="b"></td>'.repeat(span(m)) + '<td class="gap"></td>'
+        : `<td class="b fit"><span>${nf(m.sum_rcv) || ''}</span></td><td class="b"></td><td class="b fit"><span>${nf(m.sum_used) || ''}</span></td><td class="b"></td>${m.is_tank ? tkc() : ''}<td class="b"></td><td class="gap"></td>`;
+    });
+    h += '</tr></table>';
+    return `<div class="a3">${CSS}${h}</div>`;
+  }
+  A3.sheet = sheet;
+  A3.monthPages = function (f, o = {}) {
+    const n = Math.max(1, Math.ceil(f.materials.length / 6)), out = [];
+    for (let p = 1; p <= n; p++) out.push(sheet({ month: f.month, page: p, pages: n, days: f.days, ops: f.ops, materials: f.materials.slice((p - 1) * 6, p * 6) }, o));
+    return out;
+  };
 })();
 

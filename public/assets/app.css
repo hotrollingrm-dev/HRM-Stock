@@ -440,6 +440,85 @@ html[data-skin=ocean]{--bg:#E3EEF6;--skin-pat:url(/assets/bg-ocean.svg);--amb1:t
   --glass-line:rgba(255,255,255,.85);--glass-hi:#fff;--line:#CFE0EC;--skin-shadow:rgba(40,90,140,.12)}
 html[data-skin=ocean] body:after{background-size:cover;background-position:left top}
 
+/* ===== patch 0219-tank-ui.css ===== */
+/* v3.91 · split card: ledger paper (book) | tank water (actual) + gap badge on the seam */
+.tsc{--tsc-r:18px;--tsc-ink:#1C2430;--tsc-mute:#7A8794;--tsc-book:#FBF8F1;--tsc-rule:rgba(140,112,60,.09);--tsc-real1:#EEF8FC;--tsc-real2:#D9EEF6;--tsc-water:#0B7EA3;--tsc-blue:#0B5F7E;
+  border-radius:var(--tsc-r);background:var(--card,#fff);border:1px solid var(--line,rgba(20,30,40,.1));padding:14px;box-shadow:0 1px 2px rgba(15,30,45,.04),0 8px 24px -16px rgba(15,30,45,.18)}
+.tsc.due{border-color:rgba(232,140,30,.55);box-shadow:0 0 0 3px rgba(232,140,30,.12),0 8px 24px -16px rgba(15,30,45,.18)}
+.tsc-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 4px 12px}
+.tsc-nm{font-size:16px;letter-spacing:.01em}
+.tsc-st{font-size:12.5px;color:var(--tsc-mute);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tsc-st.due{color:#B8650A;font-weight:700}.tsc-st.due i{width:8px;height:8px;border-radius:50%;background:#E88C1E}
+.tsc-sp{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tsc-h{position:relative;overflow:hidden;border-radius:14px;padding:14px 18px 12px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.tsc-h.book{background:var(--tsc-book);background-image:repeating-linear-gradient(to bottom,transparent 0 23px,var(--tsc-rule) 23px 24px);padding-right:58px;
+  box-shadow:inset 3px 0 0 rgba(200,90,70,.25)}
+.tsc-h.real{background:linear-gradient(180deg,var(--tsc-real1),var(--tsc-real2));padding-left:58px;text-align:right;align-items:flex-end;color:var(--tsc-blue)}
+.tsc-wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;pointer-events:none}
+.tsc-wave .w1{fill:var(--tsc-water);opacity:.13}.tsc-wave .w2{fill:var(--tsc-water);opacity:.07}
+.tsc-h>*{position:relative}
+.tsc-lb{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2,#46525E)}
+.tsc-h.real .tsc-lb{color:var(--tsc-blue)}
+.tsc-lb em{display:block;font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.03em;color:var(--tsc-mute)}
+.tsc-h.real .tsc-lb em{color:rgba(11,95,126,.62)}
+.tsc-ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;padding:4px;border-radius:9px;box-sizing:border-box}
+.tsc-h.book .tsc-ic{background:#fff;color:#8A6A2E;box-shadow:0 0 0 1px rgba(140,112,60,.16)}
+.tsc-h.real .tsc-ic{background:rgba(255,255,255,.75);color:var(--tsc-water);box-shadow:0 0 0 1px rgba(11,126,163,.18)}
+.tsc-n{display:flex;align-items:baseline;gap:6px;line-height:1}
+.tsc-n b{font-size:32px;font-weight:800;letter-spacing:-.01em;color:var(--tsc-ink)}
+.tsc-h.real .tsc-n b{color:var(--tsc-blue)}
+.tsc-n i{font-style:normal;font-size:13px;color:var(--tsc-mute)}
+.tsc-h small{font-size:11.5px;color:var(--tsc-mute)}
+.tsc-h.real small{color:rgba(11,95,126,.6)}
+.tsc-gap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;background:var(--card,#fff);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;z-index:1;
+  box-shadow:0 0 0 6px var(--card,#fff),0 0 0 7px var(--line,rgba(20,30,40,.1)),0 6px 16px -6px rgba(15,30,45,.25)}
+.tsc-gap small{font-size:10.5px;font-weight:700;color:var(--tsc-mute)}
+.tsc-gap b{font-size:19px;font-weight:800;line-height:1.1}
+.tsc-gap i{font-style:normal;font-size:10.5px;color:var(--tsc-mute)}
+.tsc-gap.p b{color:#1E9A5A}.tsc-gap.n b{color:#D93A40}.tsc-gap.z b{color:var(--tsc-mute)}
+.tsc-gap.p{box-shadow:0 0 0 6px var(--card,#fff),0 0 0 7.5px rgba(30,154,90,.45),0 6px 16px -6px rgba(15,30,45,.25)}
+.tsc-gap.n{box-shadow:0 0 0 6px var(--card,#fff),0 0 0 7.5px rgba(217,58,64,.45),0 6px 16px -6px rgba(15,30,45,.25)}
+.tsc-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 4px 0;font-size:12px;color:var(--tsc-mute)}
+.tsc-ft .btn{flex:none}
+.tsc.lg .tsc-n b{font-size:38px}.tsc.lg .tsc-h{min-height:132px}
+.tsc.ph{padding:12px}.tsc.ph .tsc-h{padding:12px 12px 10px;min-height:112px}.tsc.ph .tsc-h.book{padding-right:40px}.tsc.ph .tsc-h.real{padding-left:40px}
+.tsc.ph .tsc-n b{font-size:24px}.tsc.ph .tsc-gap{width:74px;height:74px}.tsc.ph .tsc-gap b{font-size:15.5px}
+.tsc.ph .tsc-lb{font-size:12px}.tsc.ph .tsc-ic{display:none}.tsc.ph .tsc-h small{display:none}
+.tsc.ph .tsc-ft{flex-direction:column;align-items:stretch;text-align:center}.tsc.ph .tsc-ft .btn{min-height:44px;justify-content:center}
+@media (hover:hover) and (pointer:fine){.tsc{transition:box-shadow .2s ease}.tsc:hover{box-shadow:0 1px 2px rgba(15,30,45,.05),0 14px 30px -18px rgba(15,30,45,.28)}}
+/* compact two-segment chip for rows */
+.tsp{display:inline-flex;align-items:stretch;margin-top:6px;border-radius:9px;overflow:hidden;font-size:12px;line-height:1;white-space:nowrap;
+  box-shadow:0 0 0 1px var(--line,rgba(20,30,40,.12))}
+.tsp>span{display:inline-flex;align-items:baseline;gap:5px;padding:5px 8px}
+.tsp em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted,#7A8794)}
+.tsp b{font-size:13px;font-weight:800}
+.tsp .b{background:#FBF8F1;color:#1C2430}
+.tsp .r{background:#E3F2F8;color:#0B5F7E}.tsp .r em{color:rgba(11,95,126,.65)}
+.tsp .g{background:var(--card,#fff);font-weight:800;font-size:12px;align-items:center}
+.tsp .g.p{color:#1E9A5A}.tsp .g.n{color:#D93A40}.tsp .g.z{color:var(--muted,#7A8794)}
+.tsp.blk{display:flex;width:max-content}
+/* dark */
+html[data-theme=dark] .tsc{--tsc-ink:#EEF2F6;--tsc-mute:#93A0AD;--tsc-book:rgba(255,248,230,.06);--tsc-rule:rgba(255,240,200,.05);--tsc-real1:rgba(40,150,190,.16);--tsc-real2:rgba(40,150,190,.26);--tsc-water:#5CC3E6;--tsc-blue:#9ADCF2}
+html[data-theme=dark] .tsp .b{background:rgba(255,248,230,.07);color:#EEF2F6}html[data-theme=dark] .tsp .r{background:rgba(40,150,190,.22);color:#9ADCF2}
+@media (prefers-reduced-motion:reduce){.tsc{transition:none}}
+.tsc-h>.tsc-wave{position:absolute}
+.tsc{container-type:inline-size}
+.tsc.ph .tsc-ft span{display:none}
+/* narrow holder (yellow-black Home right column, panels): stack the two compartments, badge sits on the seam at the right */
+@container (max-width:470px){
+  .tsc-sp{grid-template-columns:1fr}
+  .tsc-h{min-height:0;padding:12px 116px 12px 16px!important;gap:4px}
+  .tsc-h.real{text-align:left;align-items:flex-start}
+  .tsc-h.real .tsc-lb{flex-direction:row-reverse}
+  .tsc-n b{font-size:28px!important}
+  .tsc-h small{display:none}
+  .tsc-gap{left:auto;right:12px;transform:translateY(-50%);width:84px;height:84px}
+  .tsc-gap b{font-size:16px}
+  .tsc-wave{height:60%}
+  .tsc-ft{flex-direction:column;align-items:stretch}.tsc-ft .btn{justify-content:center}
+}
+
 /* ===== patch 022-tank.css ===== */
 /* v3.89 · two balances (book / actual in tank) */
 .tk-bk{display:block;font-size:10.5px;font-weight:700;color:var(--muted,#7d8794);letter-spacing:.02em;margin-bottom:-2px}
@@ -460,6 +539,7 @@ html[data-skin=ocean] body:after{background-size:cover;background-position:left 
 .tk-help{font-size:13px;color:var(--ink2,#4a5f69);margin-bottom:12px}
 .tk-prev{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.06);font-size:13px;margin-top:6px}
 .tk-h .icon-btn{width:28px;height:28px;min-width:28px;border-radius:8px}
+.tk-box.tk-box2{padding:0;border:0;background:none}.tk-box2 .tk-h{margin:10px 6px 0}.tk-line2{margin-top:2px}
 
 /* ===== patch 023-tank-home.css ===== */
 /* v3.90 · tank card on Home / phone */
@@ -486,4 +566,11 @@ html[data-skin=ocean] body:after{background-size:cover;background-position:left 
 .mo-stk .v .tk-bk{font-size:10px}
 .tk-todo .ic{color:#B8650A}
 .tkd-wrap.in-lane{margin:14px 0 0}
+/* v3.91 · split-card placements */
+.tkd-wrap .tsc+.tsc{margin-top:10px}
+.tke{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:12px;margin:0 0 14px}
+#lg .mat-w .tsp{margin-top:5px}
+.mo-stk .t .tsp{margin-top:6px}
+.tke{grid-template-columns:repeat(auto-fill,minmax(560px,820px))}
+.tke .tsc .tsc-h{min-height:96px}.tke .tsc .tsc-n b{font-size:28px}
 
