@@ -48,6 +48,17 @@
    ]
   },
   {
+   "name": "วัดยอด Tank",
+   "short_name": "วัด Tank",
+   "url": "/#tank",
+   "icons": [
+    {
+     "src": "/icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
    "name": "สต็อกคงเหลือ",
    "url": "/#stock",
    "icons": [

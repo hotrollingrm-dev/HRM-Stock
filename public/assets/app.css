@@ -507,16 +507,16 @@ html[data-theme=dark] .tsp .b{background:rgba(255,248,230,.07);color:#EEF2F6}htm
 .tsc.ph .tsc-ft span{display:none}
 /* narrow holder (yellow-black Home right column, panels): stack the two compartments, badge sits on the seam at the right */
 @container (max-width:470px){
-  .tsc-sp{grid-template-columns:1fr}
-  .tsc-h{min-height:0;padding:12px 116px 12px 16px!important;gap:4px}
-  .tsc-h.real{text-align:left;align-items:flex-start}
-  .tsc-h.real .tsc-lb{flex-direction:row-reverse}
-  .tsc-n b{font-size:28px!important}
-  .tsc-h small{display:none}
-  .tsc-gap{left:auto;right:12px;transform:translateY(-50%);width:84px;height:84px}
-  .tsc-gap b{font-size:16px}
-  .tsc-wave{height:60%}
-  .tsc-ft{flex-direction:column;align-items:stretch}.tsc-ft .btn{justify-content:center}
+  .tsc:not(.ph) .tsc-sp{grid-template-columns:1fr}
+  .tsc:not(.ph) .tsc-h{min-height:0;padding:12px 116px 12px 16px!important;gap:4px}
+  .tsc:not(.ph) .tsc-h.real{text-align:left;align-items:flex-start}
+  .tsc:not(.ph) .tsc-h.real .tsc-lb{flex-direction:row-reverse}
+  .tsc:not(.ph) .tsc-n b{font-size:28px!important}
+  .tsc:not(.ph) .tsc-h small{display:none}
+  .tsc:not(.ph) .tsc-gap{left:auto;right:12px;transform:translateY(-50%);width:84px;height:84px}
+  .tsc:not(.ph) .tsc-gap b{font-size:16px}
+  .tsc:not(.ph) .tsc-wave{height:60%}
+  .tsc:not(.ph) .tsc-ft{flex-direction:column;align-items:stretch}.tsc-ft .btn{justify-content:center}
 }
 
 /* ===== patch 022-tank.css ===== */

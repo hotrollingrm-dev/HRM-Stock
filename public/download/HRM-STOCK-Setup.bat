@@ -1039,7 +1039,7 @@ try {
   $desk    = [Environment]::GetFolderPath('Desktop')
   $menu    = Join-Path ([Environment]::GetFolderPath('Programs')) 'HRM STOCK'
   $startup = [Environment]::GetFolderPath('Startup')
-  $names   = @('HRM STOCK.lnk', 'HRM STOCK Widget.lnk')
+  $names   = @('HRM STOCK.lnk', 'HRM STOCK Widget.lnk', 'HRM วัด Tank.lnk')
 
   if ($mode -eq 'uninstall') {
     foreach ($n in $names) { foreach ($d in @($desk, $menu, $startup)) { $p = Join-Path $d $n; if (Test-Path $p) { Remove-Item $p -Force } } }
@@ -1078,6 +1078,7 @@ try {
   $own = "--user-data-dir=`"$prof`" --no-first-run --no-default-browser-check"
   $appArgs = "--app=$($url.Split('?')[0])?desk=1 --start-maximized $own"
   $wgArgs  = "--app=${base}?view=widget --window-size=380,640 --window-position=$wx,$wy $own"
+  $tkArgs  = "--app=${base}?desk=1#tank --start-maximized $own"
 
   $ws = New-Object -ComObject WScript.Shell
   function New-Lnk($path, $arguments, $desc) {
@@ -1087,12 +1088,13 @@ try {
   foreach ($d in @($desk, $menu)) {
     New-Lnk (Join-Path $d 'HRM STOCK.lnk')        $appArgs 'HRM STOCK CONTROL MANAGEMENT'
     New-Lnk (Join-Path $d 'HRM STOCK Widget.lnk') $wgArgs  'HRM STOCK - Widget'
+    New-Lnk (Join-Path $d 'HRM วัด Tank.lnk')     $tkArgs  'HRM STOCK - บันทึกยอดวัดจริงใน Tank'
   }
   $auto = Join-Path $startup 'HRM STOCK Widget.lnk'
   if ($env:HRM_AUTOSTART -eq 'Y') { New-Lnk $auto $wgArgs 'HRM STOCK - Widget' } elseif (Test-Path $auto) { Remove-Item $auto -Force }
 
   Write-Host '   ✓ ติดตั้งเรียบร้อย' -ForegroundColor Green
-  Write-Host "     ไอคอนบนหน้าจอ: HRM STOCK  และ  HRM STOCK Widget"
+  Write-Host "     ไอคอนบนหน้าจอ: HRM STOCK · HRM STOCK Widget · HRM วัด Tank"
   Write-Host "     ลิงก์: $url"
   Write-Host "     เบราว์เซอร์: $b"
   if ($env:HRM_AUTOSTART -eq 'Y') { Write-Host '     Widget จะเปิดเองทุกครั้งที่เปิดเครื่อง' }
