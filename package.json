@@ -1,6 +1,6 @@
 {
   "name": "hrm-stock-web",
-  "version": "3.93",
+  "version": "3.94",
   "private": true,
   "description": "HRM STOCK CONTROL MANAGEMENT — Vercel web app (frontend + API: Google Apps Script or Supabase Postgres)",
   "engines": {

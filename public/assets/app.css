@@ -540,6 +540,7 @@ html[data-theme=dark] .tsp .b{background:rgba(255,248,230,.07);color:#EEF2F6}htm
 .tk-prev{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(127,127,127,.06);font-size:13px;margin-top:6px}
 .tk-h .icon-btn{width:28px;height:28px;min-width:28px;border-radius:8px}
 .tk-box.tk-box2{padding:0;border:0;background:none}.tk-box2 .tk-h{margin:10px 6px 0}.tk-line2{margin-top:2px}
+.tk-who{display:flex;align-items:center;gap:6px;margin:-4px 0 12px;font-size:14px;color:var(--ink2,#46525E)}
 
 /* ===== patch 023-tank-home.css ===== */
 /* v3.90 · tank card on Home / phone */
@@ -615,4 +616,36 @@ html[data-theme=dark] .tsp .b{background:rgba(255,248,230,.07);color:#EEF2F6}htm
 .sg-feed.pc{margin:0 0 14px}.sg-feed.pc .sg-fl{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:24px}
 .sg-new{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 32px);margin:10px 16px 0;min-height:44px;border-radius:12px;border:0;background:#0B7EA3;color:#fff;font:inherit;font-weight:700}
 @media (prefers-reduced-motion:reduce){.sg-strip.shake{animation:none}}
+
+/* ===== patch 027-device-owner.css ===== */
+/* v3.94 · phone owner picker + fixed name boxes + Officer edits-by-person */
+.ow-wrap{position:fixed;inset:0;z-index:9000;background:rgba(15,20,28,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s ease}
+.ow-wrap.in{opacity:1}
+.ow{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--bg,#F7F5EF);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(24px);transition:transform .32s cubic-bezier(.32,.72,0,1)}
+.ow-wrap.in .ow{transform:none}
+.ow-h{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}.ow-h>svg{width:28px;height:28px;flex:none;margin-top:2px}
+.ow-h b{display:block;font-size:20px}.ow-h span{display:block;font-size:13.5px;color:var(--ink2,#46525E);margin-top:2px}
+.ow-g{margin-top:12px}.ow-g>small{display:block;font-size:12.5px;font-weight:800;color:var(--muted,#7A8794);margin:0 2px 6px}
+.ow-l{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ow-l button{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;border-radius:14px;border:1.5px solid var(--line,rgba(20,30,40,.14));background:var(--card,#fff);font:inherit;font-size:17px;font-weight:800;color:var(--ink,#141414);text-align:left}
+.ow-l button.on{border-color:var(--primary,#0B7EA3);box-shadow:0 0 0 3px rgba(11,126,163,.18)}
+.ow-l button:active{transform:scale(.97);transition:none}
+.ow-c{position:sticky;bottom:-20px;margin:14px -18px -20px;padding:14px 18px calc(16px + env(safe-area-inset-bottom));background:var(--card,#fff);border-top:1px solid var(--line,rgba(20,30,40,.12))}
+.ow-c p{margin:0 0 12px;font-size:16px;line-height:1.5}.ow-c p small{color:var(--muted,#7A8794);font-size:12.5px}
+.ow-a{display:flex;gap:10px}.ow-a .btn{flex:1;justify-content:center}
+.ow-empty{font-size:14px;color:var(--ink2,#46525E)}
+.ow-pin{display:flex;align-items:center;gap:8px;padding:0 14px;min-height:52px;border-radius:14px;border:1.5px solid var(--line,rgba(20,30,40,.18));background:var(--card,#fff)}
+.ow-pin input{flex:1;border:0;background:none;font:inherit;font-size:20px;letter-spacing:.2em;outline:none}
+input.ow-fixed{cursor:pointer;font-weight:800;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A8794' stroke-width='2' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;padding-right:32px}
+/* Officer · edits by person */
+.adw{margin:0 0 14px;padding:12px 14px;border-radius:16px;background:var(--card,#fff);border:1px solid var(--line,rgba(20,30,40,.1))}
+.adw-h{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.adw-h b{font-size:15px}.adw-h small{font-size:12px;color:var(--muted,#7A8794)}
+.adw-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.adw-p{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line,rgba(20,30,40,.12));background:none;font:inherit;text-align:left;cursor:pointer}
+.adw-p.on{border-color:var(--primary,#0B7EA3);box-shadow:0 0 0 3px rgba(11,126,163,.15)}
+.adw-p>span:nth-child(2){flex:1;min-width:0}.adw-p small{display:block;font-size:11.5px;color:var(--muted,#7A8794);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adw-p .h-sh{font-size:11px;padding:0 6px;border-radius:999px}
+.adw-n{text-align:right}.adw-n b{font-size:20px}.adw-n i{display:block;font-style:normal;font-size:11px;font-weight:700;color:#A85A06}
+@media (hover:hover) and (pointer:fine){.adw-p:hover{background:rgba(127,127,127,.05)}}
+@media (prefers-reduced-motion:reduce){.ow-wrap,.ow{transition:none}}
 
