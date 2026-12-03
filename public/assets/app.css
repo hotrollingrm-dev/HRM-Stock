@@ -663,4 +663,11 @@ input.ow-fixed{cursor:pointer;font-weight:800;background-image:url("data:image/s
 .mo-useadd:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#141414);transition:none}
 html[data-skin=ocean] .mo-useadd{border-color:rgba(11,126,163,.35);box-shadow:0 6px 18px -10px rgba(11,95,126,.45)}
 html[data-skin=ocean] .mo-useadd .ic{background:#0B7EA3;color:#fff;border-color:transparent}
+/* v3.97 · home quick add: the sheet saves at once (no "ใส่ไว้ก่อน" / remove) */
+body.mb-homeadd .mb-sheet [data-ok],body.mb-homeadd .mb-sheet [data-rm]{display:none}
+/* ของมาส่งวันนี้ inside the banner: rows on a light surface, always readable */
+.mo-banner .tb-list,.mo-banner .tb-list .tb-r{background:#fff!important;color:#141414}
+.mo-banner .tb-list .tb-r>b,.mo-banner .tb-list .tb-r .q{color:#141414!important}
+.mo-banner .tb-list .tb-r .q small{color:#4A4A4A!important}
+.mo-banner .tb-list .tb-r:active{background:#F3F1EA!important}
 
