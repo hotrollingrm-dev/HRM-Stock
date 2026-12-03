@@ -1,4 +1,4 @@
-const HRM_BUILD={v:"3.92",d:"2026-12-02"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
+const HRM_BUILD={v:"3.93",d:"2026-12-03"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
       <div class="tg2-l">
         <form class="tg2-glass tg-f" autocomplete="on">
           <div class="tg2-top"><span class="tg2-mark">${typeof art=="function"?art("logo",26):""}</span><span class="tg2-pill">HRM STOCK</span></div>
@@ -3068,5 +3068,157 @@ window.TK = (() => {
   // a LINE tap while the app is already open in that browser
   window.addEventListener('hashchange', () => { const h = /^#tank(?:=(\d+))?/.exec(location.hash || ''); if (!h) return;
     pend = h[1] || '0'; history.replaceState(null, '', location.pathname + location.search + '#home'); wait(); });
+})();
+
+/* ===== patch 026-shift-guard.js ===== */
+/* v3.93 · phone STOCK entry (Mobile)
+   1) only the teams on duty that day (day + night shift) can save — a team can go back to its own forgotten days; Officer is never locked
+      (the server checks the same rule: shiftGuard_)
+   2) every saved row shows who/when, how many rounds and how many edits; a live feed of saves/edits from every device
+   3) opening a row that is already saved warns first (who saved what, when) → "ใส่เพิ่มอีกรอบ" or "ยกเลิก"
+   4) the screen follows other devices: quiet reload when nothing is typed, a banner when something is */
+(() => {
+  if (typeof Mobile === 'undefined') return;
+  const M = Mobile;
+  const lab = t => String(t || '').split('').join('+');
+  const teamOf = n => (typeof People !== 'undefined' && n) ? People.teamOf(n) || '' : '';
+  const dutyOf = d => {   // {day, night, all} — server copy for the open day, Shift (client) for other days
+    if (M.day && M.day.date === d && M.day.duty) return M.day.duty;
+    if (typeof Shift === 'undefined' || !Shift.active()) return { day: '', night: '', all: '' };
+    const c = Shift.calOn ? Shift.calOn(d) : null, day = Shift.teamOn(d) || '', night = c ? c.night || '' : '';
+    return { day, night, all: (day + night).split('').filter((x, i, a) => x && a.indexOf(x) === i).join('') };
+  };
+  const dutyLab = d => [d.day ? `กะเช้า <b class="h-sh t${d.day[0]}">ทีม ${lab(d.day)}</b>` : '', d.night ? `กะดึก <b class="h-sh t${d.night[0]}">ทีม ${lab(d.night)}</b>` : ''].filter(Boolean).join(' · ');
+  const lockOf = () => {
+    if (App.officer || !M.day) return null;
+    const d = dutyOf(M.date); if (!d.all) return null;
+    const me = M.me(), t = teamOf(me);
+    if (!me) return { why: 'name', d };
+    if (!t) return { why: 'noteam', d, me };
+    return d.all.includes(t) ? null : { why: 'team', d, me, t };
+  };
+  // own-team duty days in the last 10 days that still have no record (forgot to save)
+  const ownDays = t => { const out = []; for (let i = 0; i <= 10 && out.length < 3; i++) { const d = addDays(App.today, -i);
+    if (d === M.date) continue; if (dutyOf(d).all.includes(t)) out.push(d); } return out; };
+
+  // --- the shift strip under the date
+  const strip = () => {
+    const d = dutyOf(M.date); if (!d.all && !App.officer) return '';
+    const L = lockOf();
+    if (App.officer) return d.all ? `<div class="sg-strip off">${ic('shield', 'sm')}<span>${dutyLab(d)}</span><em>Officer บันทึกได้ทุกวัน</em></div>` : '';
+    if (!L) { const t = teamOf(M.me()); return `<div class="sg-strip ok">${ic('check', 'sm')}<span>${dutyLab(d)}</span><em>${t ? `คุณทีม ${t} · บันทึกได้` : ''}</em></div>`; }
+    const go = L.t ? ownDays(L.t) : [];
+    const msg = L.why === 'name' ? 'ลงชื่อผู้บันทึกด้านล่างก่อน ระบบจะเช็กว่าเป็นทีมที่เข้ากะวันนี้'
+      : L.why === 'noteam' ? `ชื่อ ${esc(L.me)} ยังไม่อยู่ในทีมใด — ให้ Officer เพิ่มชื่อในตั้งค่าทีม`
+      : `${esc(L.me)} อยู่ทีม ${L.t} · บันทึกได้เฉพาะวันที่ทีม ${L.t} เข้ากะ`;
+    return `<div class="sg-strip lock" data-sglock>${ic('lock', 'sm')}<div><b>${fmtD(M.date)} เป็น ${dutyLab(L.d)}</b><span>${msg}</span>
+      ${go.length ? `<div class="sg-go">${go.map(x => `<button data-goday="${x}">${ic('arrowR', 'sm')}วันกะทีม ${L.t} · ${fmtD(x)}</button>`).join('')}</div>` : ''}</div></div>`;
+  };
+  const paintStrip = () => { const r = document.querySelector('#root .mb'); if (!r) return;
+    const old = r.querySelector('.sg-strip'), h = strip(), dt = r.querySelector('.mb-date');
+    if (old) old.outerHTML = h || ''; else if (h && dt) dt.insertAdjacentHTML('afterend', h);
+    r.classList.toggle('sg-locked', !!lockOf()); };
+
+  // --- per row: who/when, rounds, edits
+  const stats = t => { const L = (t.log || []).filter(x => x.f === 'u' || x.f === 'r');
+    return { rounds: L.filter(x => x.k !== 'fix').length, fixes: L.filter(x => x.k === 'fix').length, last: L[L.length - 1] || null }; };
+  const saved = t => (t.used !== null && t.used !== undefined) || (t.received !== null && t.received !== undefined);
+  const badge = t => { if (!saved(t)) return ''; const s = stats(t), l = s.last;
+    return `<div class="sg-row">${ic('check', 'sm')}<span>กรอกแล้ว${l ? ` · <b>${esc(l.by || '')}</b> ${l.at ? fmtTime(l.at) : ''}` : ''}</span>${s.rounds > 1 ? `<i>${s.rounds} รอบ</i>` : ''}${s.fixes ? `<i class="fx">แก้ไข ${s.fixes} ครั้ง</i>` : ''}</div>`; };
+  const pending = t => { const e = M.entries[t.id]; if (!e) return false; if (e.add) return true;
+    return !(sameN(e.used, t.used) && sameN(e.received, t.received)); };
+  const sameN = (a, b) => (a == null || a === '' ? null : +a) === (b == null || b === '' ? null : +b);
+  const C = M.card;
+  M.card = function (t) { let h = C.call(this, t);
+    const add = pending(t) ? `<div class="sg-row pend">${ic('upload', 'sm')}<span>ยังไม่ได้บันทึก · กดปุ่มบันทึกด้านล่าง</span></div>` : '';
+    return h.replace(/<\/article>\s*$/, `${badge(t)}${add}</article>`).replace('class="mb-card"', `class="mb-card${saved(t) ? ' sg-saved' : ''}${pending(t) ? ' sg-pend' : ''}"`); };
+
+  // --- live feed from every device
+  const kindTxt = x => x.k === 'fix' ? `แก้${x.f === 'u' ? 'ยอดใช้' : 'ยอดรับ'}เป็น <b class="num">${fmtN(x.v)}</b>` : `${x.f === 'u' ? 'ใช้' : 'รับ'} <b class="num">${fmtN(Math.abs(x.q))}</b>`;
+  const feed = () => { const F = (M.day && M.day.feed) || []; if (!F.length) return '';
+    const n = M._feedAll ? 12 : 4;
+    return `<section class="sg-feed"><div class="sg-fh">${ic('history', 'sm')}<b>บันทึก / แก้ไขล่าสุด</b><small>ทุกเครื่อง</small></div>
+      ${F.slice(0, n).map(x => { const t = teamOf(x.by); return `<div class="sg-fi${x.k === 'fix' ? ' fx' : ''}"><i class="h-av t${t || 'x'}">${esc((x.by || '?')[0])}</i>
+        <span><b>${esc(x.by)}</b> ${kindTxt(x)} ${esc(x.unit)} · ${esc(x.name)}${x.k === 'fix' ? ' <em>แก้ไข</em>' : ''}</span>
+        <small>${x.date === App.today ? '' : fmtD(x.date) + ' '}${fmtTime(x.at)}</small></div>`; }).join('')}
+      ${F.length > 4 ? `<button class="sg-more" data-sgmore>${M._feedAll ? 'ย่อ' : `ดูเพิ่ม ${Math.min(12, F.length) - 4} รายการ`}</button>` : ''}</section>`; };
+
+  // --- draw: missing days only count the team's own duty days; then strip + feed
+  const D = M.draw;
+  M.draw = function () {
+    if (!App.officer && Array.isArray(this.missing)) { const t = teamOf(this.me()); if (t) this.missing = this.missing.filter(d => { const a = dutyOf(d).all; return !a || a.includes(t); }); }
+    D.call(this);
+    paintStrip();
+    const r = document.querySelector('#root .mb'), sec = r && r.querySelector('.mb-sec');
+    if (sec && !r.querySelector('.sg-feed')) { const f = feed(); if (f) sec.insertAdjacentHTML('afterend', f); }
+    const nm = document.querySelector('#mb-name'); if (nm) nm.addEventListener('input', () => paintStrip());
+    if (M._rev === undefined && !M._revAsk) { M._revAsk = 1; api('get_rev').then(v => { if (M._rev === undefined) M._rev = v; }).catch(() => { }).finally(() => { M._revAsk = 0; }); }
+  };
+  // --- clicks: locked screen stops add / edit / save; feed more
+  document.addEventListener('click', e => {
+    const root = document.querySelector('#root .mb'); if (!root || !root.contains(e.target)) return;
+    if (e.target.closest('[data-sgmore]')) { M._feedAll = !M._feedAll; const f = root.querySelector('.sg-feed'); if (f) f.outerHTML = feed(); return; }
+    const L = lockOf(); if (!L) return;
+    const hit = e.target.closest('[data-add],[data-edit],[data-save],[data-nouse],[data-ck]'); if (!hit) return;
+    e.preventDefault(); e.stopPropagation();
+    const s = root.querySelector('.sg-strip'); if (s) { s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    if (L.why === 'name') { const n = document.querySelector('#mb-name'); if (n) { n.focus(); n.classList.add('err'); } }
+  }, true);
+
+  // --- editor: warn before typing into a row that is already saved
+  const E = M.editor;
+  M.editor = function (id, ...a) {
+    const t = this.day && this.day.rows.find(r => r.id === id);
+    if (!t || !saved(t) || this._dupOk === id) { this._dupOk = null; return E.call(this, id, ...a); }
+    const L = (t.log || []).filter(x => x.f === 'u' || x.f === 'r').slice(-4), s = stats(t);
+    this.sheet(`<div class="mb-sheet-h">${bi('รายการนี้กรอกแล้ว', t.name + ' · ' + fmtD(this.date))}</div>
+      <div class="sg-dup">${ic('check')}<div><b>${t.used != null ? `ใช้ไป ${fmtN(t.used)} ${esc(t.unit)}` : ''}${t.used != null && t.received != null ? ' · ' : ''}${t.received != null ? `รับ ${fmtN(t.received)} ${esc(t.unit)}` : ''}</b>
+        <span>${s.rounds} รอบ${s.fixes ? ` · แก้ไข ${s.fixes} ครั้ง` : ''}</span></div></div>
+      ${L.length ? `<ol class="sg-log">${L.map(x => `<li><i class="h-av t${teamOf(x.by) || 'x'}">${esc((x.by || '?')[0])}</i><b>${esc(x.by || '')}</b><span>${kindTxt(x)} ${esc(t.unit)}${x.k === 'fix' ? ' <em>แก้ไข</em>' : ''}</span><small>${fmtTime(x.at)}</small></li>`).join('')}</ol>` : ''}
+      <p class="sg-q">ถ้าเป็นการใช้ / รับ <b>รอบใหม่</b> กด “ใส่เพิ่มอีกรอบ” · ถ้าเป็นรายการเดิม ไม่ต้องลงซ้ำ</p>
+      <div class="mb-ed-acts"><button class="btn btn-plain lg" data-x>ยกเลิก · ไม่ลงซ้ำ</button><span class="grow"></span><button class="btn btn-primary lg" data-more>${ic('plus')}ใส่เพิ่มอีกรอบ</button></div>`,
+      (o, close) => { o.querySelector('[data-x]').onclick = close;
+        o.querySelector('[data-more]').onclick = () => { close(); setTimeout(() => { this._dupOk = id; this.editor(id, ...a); }, 260); }; });
+  };
+
+  // --- follow other devices
+  const dirty = () => { if (!M.day) return false; if (M.hasAdds && M.hasAdds()) return true;
+    const S = {}; M.day.rows.forEach(r => { if (saved(r)) S[r.id] = r; });
+    const E2 = Object.keys(M.entries || {}); if (E2.length !== Object.keys(S).length) return true;
+    return E2.some(k => !S[k] || !sameN(M.entries[k].used, S[k].used) || !sameN(M.entries[k].received, S[k].received)); };
+  const quiet = async () => {
+    const [s, a] = await Promise.all([api('day_get', M.date), api('missing_days', M.date)]);
+    M.day = s; M.missing = a.filter(l => !(typeof Outbox !== 'undefined' && Outbox.pending(l))); M.entries = {};
+    s.rows.forEach(l => { if (l.used !== null || l.received !== null) M.entries[l.id] = { used: l.used, received: l.received }; });
+    const y = window.scrollY; M.draw(); window.scrollTo(0, y);
+  };
+  setInterval(async () => {
+    const r = document.querySelector('#root .mb'); if (!r || document.hidden || !M.day) return;
+    let v; try { v = await api('get_rev'); } catch (x) { return; }
+    if (M._rev === undefined) { M._rev = v; return; }
+    if (v === M._rev) return; M._rev = v;
+    if (document.querySelector('.mb-sheet') || dirty()) {
+      if (!r.querySelector('.sg-new')) r.querySelector('.mb-date')?.insertAdjacentHTML('beforebegin', `<button class="sg-new" data-sgnew>${ic('refresh', 'sm')}มีการบันทึกจากเครื่องอื่น · แตะเพื่ออัปเดต</button>`);
+      return; }
+    try { await quiet(); toast('อัปเดตจากเครื่องอื่นแล้ว', '', 'info'); } catch (x) { }
+  }, 20000);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-sgnew]')) { e.preventDefault(); quiet().catch(toastErr); } });
+})();
+
+/* computer (กรอก STOCK): the same who/rounds/edits line under each material + the live feed above the ledger */
+(() => {
+  if (typeof PAGES === 'undefined' || !PAGES.entry) return;
+  const P = PAGES.entry, R = P.render;
+  const teamOf = n => (typeof People !== 'undefined' && n) ? People.teamOf(n) || '' : '';
+  P.render = async function (el, ...a) { const r = await R.call(this, el, ...a);
+    try { if (this.mode !== 'day' || !this.data) return r;
+      (this.data.rows || []).forEach(t => { const tr = el.querySelector(`#lg tr[data-id="${t.id}"] .mat-w>div`); if (!tr || tr.querySelector('.sg-row')) return;
+        const L = (t.log || []).filter(x => x.f === 'u' || x.f === 'r'); if (!L.length) return;
+        const fx = L.filter(x => x.k === 'fix').length, rd = L.length - fx, l = L[L.length - 1];
+        tr.insertAdjacentHTML('beforeend', `<div class="sg-row pc">${ic('check', 'sm')}<span>${esc(l.by || '')} ${l.at ? fmtTime(l.at) : ''}</span>${rd > 1 ? `<i>${rd} รอบ</i>` : ''}${fx ? `<i class="fx">แก้ไข ${fx} ครั้ง</i>` : ''}</div>`); });
+      const F = this.data.feed || [], led = el.querySelector('.card.ledger');
+      if (F.length && led && !el.querySelector('.sg-feed')) led.insertAdjacentHTML('beforebegin', `<section class="sg-feed pc"><div class="sg-fh">${ic('history', 'sm')}<b>บันทึก / แก้ไขล่าสุด</b><small>ทุกเครื่อง · อัปเดตเอง</small></div><div class="sg-fl">${F.slice(0, 6).map(x => `<div class="sg-fi${x.k === 'fix' ? ' fx' : ''}"><i class="h-av t${teamOf(x.by) || 'x'}">${esc((x.by || '?')[0])}</i><span><b>${esc(x.by)}</b> ${x.k === 'fix' ? `แก้${x.f === 'u' ? 'ยอดใช้' : 'ยอดรับ'}เป็น <b class="num">${fmtN(x.v)}</b>` : `${x.f === 'u' ? 'ใช้' : 'รับ'} <b class="num">${fmtN(Math.abs(x.q))}</b>`} ${esc(x.unit)} · ${esc(x.name)}${x.k === 'fix' ? ' <em>แก้ไข</em>' : ''}</span><small>${x.date === App.today ? '' : fmtD(x.date) + ' '}${fmtTime(x.at)}</small></div>`).join('')}</div></section>`);
+    } catch (x) { }
+    return r; };
 })();
 

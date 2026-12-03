@@ -574,3 +574,45 @@ html[data-theme=dark] .tsp .b{background:rgba(255,248,230,.07);color:#EEF2F6}htm
 .tke{grid-template-columns:repeat(auto-fill,minmax(560px,820px))}
 .tke .tsc .tsc-h{min-height:96px}.tke .tsc .tsc-n b{font-size:28px}
 
+/* ===== patch 026-shift-guard.css ===== */
+/* v3.93 · phone shift guard, saved-row badges, live feed */
+.sg-strip{display:flex;align-items:center;gap:10px;margin:10px 16px 0;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.35;background:#EEF7F1;color:#1E6B45;border:1px solid rgba(30,154,90,.25)}
+.sg-strip>svg{flex:none}.sg-strip em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700;white-space:nowrap}
+.sg-strip .h-sh{display:inline-block;font-size:12.5px;padding:1px 7px;border-radius:999px;line-height:1.4}
+.sg-strip.off{background:#EEF3FB;color:#2B4C7E;border-color:rgba(43,76,126,.2)}
+.sg-strip.lock{align-items:flex-start;background:#FFF1F0;color:#9B2C2C;border-color:rgba(217,58,64,.35)}
+.sg-strip.lock>svg{margin-top:3px}
+.sg-strip.lock>div>b{display:block;font-size:15px}.sg-strip.lock>div>span{display:block;font-size:13.5px;margin-top:2px}
+.sg-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sg-go button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid currentColor;background:#fff;color:#9B2C2C;font:inherit;font-size:14px;font-weight:700}
+@keyframes sg-shake{25%{transform:translateX(5px)}50%{transform:translateX(-3px)}75%{transform:translateX(2px)}}
+.sg-strip.shake{animation:sg-shake 240ms cubic-bezier(.36,.07,.19,.97)}
+.mb.sg-locked .mb-add,.mb.sg-locked .mb-nouse,.mb.sg-locked .mb-save{opacity:.38;filter:grayscale(1)}
+.mb.sg-locked .mb-card{opacity:.75}
+/* saved row */
+.sg-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:#1E7A45}
+.sg-row>svg{width:15px;height:15px}.sg-row b{font-weight:800}
+.sg-row i{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(30,154,90,.1)}
+.sg-row i.fx{background:rgba(232,140,30,.15);color:#A85A06}
+.sg-row.pend{color:#A85A06}
+.mb-card.sg-saved{box-shadow:inset 4px 0 0 #2BB673}
+.mb-card.sg-pend{box-shadow:inset 4px 0 0 #E88C1E}
+.sg-row.pc{margin-top:4px;font-size:12px}
+/* duplicate warning */
+.sg-dup{display:flex;gap:12px;align-items:center;margin:4px 0 12px;padding:14px;border-radius:14px;background:#EEF7F1;color:#1E6B45}
+.sg-dup b{display:block;font-size:17px}.sg-dup span{font-size:13px}
+.sg-log{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.sg-log li{display:flex;align-items:center;gap:8px;font-size:14px}.sg-log li span{flex:1}.sg-log small{color:var(--muted,#7A8794)}
+.sg-log em,.sg-fi em{font-style:normal;font-size:11px;font-weight:800;color:#A85A06;background:rgba(232,140,30,.15);padding:1px 6px;border-radius:999px}
+.sg-q{font-size:13.5px;color:var(--ink2,#46525E);margin:6px 0 12px}
+/* feed */
+.sg-feed{margin:12px 16px 0;padding:12px 14px;border-radius:16px;background:var(--card,#fff);border:1px solid var(--line,rgba(20,30,40,.1))}
+.sg-fh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.sg-fh b{font-size:14.5px}.sg-fh small{font-size:11.5px;color:var(--muted,#7A8794)}.sg-fh svg{align-self:center}
+.sg-fi{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line,rgba(20,30,40,.1));font-size:13.5px}
+.sg-fi:first-of-type{border-top:0}.sg-fi>span{flex:1;min-width:0}.sg-fi small{font-size:12px;color:var(--muted,#7A8794);white-space:nowrap}
+.sg-fi.fx{background:linear-gradient(90deg,rgba(232,140,30,.07),transparent)}
+.sg-more{margin-top:6px;border:0;background:none;color:var(--primary,#0B7EA3);font:inherit;font-size:13px;font-weight:700;min-height:36px}
+.sg-feed.pc{margin:0 0 14px}.sg-feed.pc .sg-fl{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:24px}
+.sg-new{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 32px);margin:10px 16px 0;min-height:44px;border-radius:12px;border:0;background:#0B7EA3;color:#fff;font:inherit;font-weight:700}
+@media (prefers-reduced-motion:reduce){.sg-strip.shake{animation:none}}
+
