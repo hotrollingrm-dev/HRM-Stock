@@ -1,4 +1,4 @@
-const HRM_BUILD={v:"3.97",d:"2026-12-03"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
+const HRM_BUILD={v:"3.98",d:"2026-12-09"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
       <div class="tg2-l">
         <form class="tg2-glass tg-f" autocomplete="on">
           <div class="tg2-top"><span class="tg2-mark">${typeof art=="function"?art("logo",26):""}</span><span class="tg2-pill">HRM STOCK</span></div>
@@ -3374,5 +3374,273 @@ const Owner = (() => {
   // the sheet was closed without saving → leave home mode
   new MutationObserver(() => { if (M._home && !document.querySelector('.mb-sheet')) setTimeout(() => { if (M._home && !document.querySelector('.mb-sheet')) homeOff(); }, 700); })
     .observe(document.body, { childList: true });
+})();
+
+/* ===== patch 029-xmas.js ===== */
+/* v3.98 · Christmas season (1 Dec 2026 – 6 Jan 2027, Bangkok date) on both themes
+   - light snowfall (one canvas, pauses when the tab is hidden, off with prefers-reduced-motion)
+   - snow caps on the main buttons; a click flicks the snow off, it builds up again over ~30 s
+   - a string of lights on the home banner
+   - the banner cat stays where it is and changes outfit (Santa / elf / reindeer) and action at random every 15–25 s;
+     tap the cat to change now. The art is the existing cat, re-coloured, with a hat and props drawn on.
+   - each device can switch it off: Settings › ธีมคริสต์มาส (computer) · ฉัน › ธีมคริสต์มาส (phone)
+   Decoration only: never blocks a click, never touches data. */
+const XM = (() => {
+  const FROM = '2026-12-01', TO = '2027-01-06', KEY = 'xmasOff';
+  const bkk = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const season = () => { const d = bkk(); return d >= FROM && d <= TO; };
+  const off = () => { try { return localStorageGet(KEY) === '1'; } catch (x) { return false; } };
+  const on = () => season() && !off();
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const CAPS = '.cc-act,.dk-act,.mo-banner [data-entry],.mo-banner .hb>button,.mo-cats>*,.mo-nav>.on,.mo-top button,.mb-add';
+  const LIGHTS = '.mo-banner,.cc-hero';
+  const CATS = '.mo-banner img[class^="mood-"],.mo-banner img[class*=" mood-"]';
+  let layer = null, canvas = null, raf = 0, flakes = [], lastT = 0, tick = 0;
+  const state = new WeakMap();          // button → {gone: time of the last flick}
+  const capEls = new Map();             // button → cap element in the layer
+  const lightEls = new Map();
+
+  /* ---------- snow cap svg (width w) ---------- */
+  let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const capCache = {};
+  function capSvg(w) {
+    const k = Math.round(w / 6) * 6; if (capCache[k]) return capCache[k];
+    seed = 7 + k; const h = Math.max(9, Math.min(17, k * .14)), r = Math.min(14, k * .18), y = h + 2, x = 2, W = k;
+    let d = `M${x + r * .4},${y + 2} C${x - 2},${y - 2} ${x + 2},${y - h * .7} ${x + r},${y - h * .75} `;
+    const n = Math.max(2, Math.round(W / 40));
+    for (let i = 1; i <= n; i++) { const px = x + r + (W - 2 * r) * i / n; d += `Q${px - (W - 2 * r) / n / 2},${y - h * (1 + rnd() * .3)} ${px},${y - h * (.6 + rnd() * .2)} `; }
+    d += `C${x + W + 2},${y - h * .6} ${x + W + 3},${y} ${x + W - r * .4},${y + 2} `;
+    const dr = Math.max(1, Math.round(W / 60));
+    for (let i = dr; i >= 1; i--) { const cx = x + r + (W - 2 * r) * (i - .5) / dr + (rnd() - .5) * 8, dl = 3 + rnd() * 6, dw = 4 + rnd() * 4;
+      d += `L${cx + dw},${y + 2} Q${cx + dw * .6},${y + 2 + dl} ${cx},${y + 2 + dl} Q${cx - dw * .6},${y + 2 + dl} ${cx - dw},${y + 2} `; }
+    d += 'Z';
+    const H = y + 12;
+    return capCache[k] = { h: H, base: y, svg: `<svg width="${W + 6}" height="${H}" viewBox="0 0 ${W + 6} ${H}"><defs><linearGradient id="xg${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#F3F8FC"/><stop offset="1" stop-color="#D7E6F2"/></linearGradient></defs><path d="${d}" fill="url(#xg${k})"/><path d="M${x + r * 1.2},${y - h * .5} Q${x + W * .3},${y - h * .9} ${x + W * .45},${y - h * .68}" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>` };
+  }
+  /* ---------- lights svg along a width ---------- */
+  function lightsSvg(w) {
+    const step = 30, segs = Math.max(2, Math.round(w / (step * 4))), sag = 12; let d = 'M0,4', bulbs = '';
+    const C = ['#FF4D5E', '#22C38E', '#FFC83D', '#4DB8FF', '#FFF3C4']; let i = 0;
+    for (let s = 0; s < segs; s++) { const a = w * s / segs, b = w * (s + 1) / segs; d += ` Q${(a + b) / 2},${4 + sag} ${b},4`;
+      for (let k = 1; k < 4; k++) { const t = k / 4, px = a + (b - a) * t, py = 4 + 2 * sag * t * (1 - t), c = C[i % 5];
+        bulbs += `<g class="xm-b" style="--d:${(i * 0.37) % 2.4}s"><circle cx="${px}" cy="${py + 7}" r="11" fill="${c}" opacity=".28"/><rect x="${px - 2.3}" y="${py - 1}" width="4.6" height="3.6" rx="1" fill="#556355"/><ellipse cx="${px}" cy="${py + 7}" rx="3.8" ry="5.4" fill="${c}"/><ellipse cx="${px - 1.2}" cy="${py + 5}" rx="1.1" ry="1.8" fill="#fff" opacity=".7"/></g>`; i++; } }
+    return `<svg width="${w}" height="${sag + 26}" viewBox="0 0 ${w} ${sag + 26}"><path d="${d}" stroke="#2F3B2F" stroke-width="1.5" fill="none" opacity=".75"/>${bulbs}</svg>`;
+  }
+
+  /* ---------- the layer: caps + lights, placed from each element's box; hidden when something covers it ---------- */
+  const visible = (el, x, y) => { const p = document.elementFromPoint(x, y); return !!p && (el === p || el.contains(p)); };
+  function place() {
+    if (!layer) return;
+    const now = Date.now(), seen = new Set();
+    document.querySelectorAll(CAPS).forEach(el => {
+      const r = el.getBoundingClientRect(); if (r.width < 30 || r.height < 18 || r.bottom < 0 || r.top > innerHeight) return;
+      const w = Math.min(r.width - 8, 240), x = r.left + (r.width - w) / 2, ok = visible(el, r.left + r.width / 2, r.top + 4) || visible(el, r.left + 6, r.top + 6);
+      if (!ok) return;
+      seen.add(el); let c = capEls.get(el); const cap = capSvg(w);
+      if (!c) { c = document.createElement('div'); c.className = 'xm-cap'; layer.appendChild(c); capEls.set(el, c); }
+      if (c.dataset.w !== String(Math.round(w / 6) * 6)) { c.innerHTML = cap.svg; c.dataset.w = String(Math.round(w / 6) * 6); }
+      const st = state.get(el), g = st ? Math.min(1, Math.max(0, (now - st.gone) / 30000)) : 1;
+      c.style.transform = `translate(${x - 2}px,${r.top - cap.base - 1}px) scaleY(${(.08 + .92 * g).toFixed(3)})`;
+      c.style.opacity = g < .02 ? 0 : 1;
+    });
+    capEls.forEach((c, el) => { if (!seen.has(el)) { c.remove(); capEls.delete(el); } });
+    const seenL = new Set();
+    document.querySelectorAll(LIGHTS).forEach(el => {
+      const r = el.getBoundingClientRect(); if (r.width < 120 || r.bottom < 0 || r.top > innerHeight) return;
+      if (!visible(el, r.left + r.width / 2, r.top + 8) && !visible(el, r.left + 30, r.top + 8)) return;
+      seenL.add(el); let c = lightEls.get(el); const w = Math.round(r.width - 36);
+      if (!c) { c = document.createElement('div'); c.className = 'xm-lights'; layer.appendChild(c); lightEls.set(el, c); }
+      if (c.dataset.w !== String(w)) { c.innerHTML = lightsSvg(w); c.dataset.w = String(w); }
+      c.style.transform = `translate(${r.left + 18}px,${r.top + 1}px)`;
+    });
+    lightEls.forEach((c, el) => { if (!seenL.has(el)) { c.remove(); lightEls.delete(el); } });
+  }
+  /* ---------- flick: the cap bursts into flakes, then grows back ---------- */
+  function flick(el) {
+    const c = capEls.get(el); if (!c || c.style.opacity === '0') return;
+    const st = state.get(el), now = Date.now(); if (st && now - st.gone < 30000 * .4) return;
+    state.set(el, { gone: now });
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top;
+    if (!RM.matches) for (let i = 0; i < 16; i++) {
+      const p = document.createElement('i'); p.className = 'xm-bit'; const a = -Math.PI * (.08 + Math.random() * .84), d = 26 + Math.random() * 54, s = 3 + Math.random() * 5;
+      p.style.cssText = `left:${cx + (Math.random() - .5) * r.width * .7}px;top:${cy}px;width:${s}px;height:${s}px;--x:${Math.cos(a) * d * 1.4}px;--y:${Math.sin(a) * d}px`;
+      layer.appendChild(p); setTimeout(() => p.remove(), 820);
+    }
+    place();
+  }
+
+  /* ---------- snowfall ---------- */
+  let sprite = null;
+  function makeSprite() { const s = document.createElement('canvas'); s.width = s.height = 32; const g = s.getContext('2d');
+    g.shadowColor = 'rgba(40,70,100,.55)'; g.shadowBlur = 4; g.shadowOffsetY = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 15, 8, 0, Math.PI * 2); g.fill(); return s; }
+  function resize() { if (!canvas) return; const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = innerWidth < 640 ? 34 : 70;
+    while (flakes.length < n) flakes.push(newFlake(true)); flakes.length = n; }
+  function newFlake(any) { const r = Math.random() < .15 ? 2.6 + Math.random() * 2 : 1 + Math.random() * 1.6;
+    return { x: Math.random() * innerWidth, y: any ? Math.random() * innerHeight : -10, r, vy: 14 + r * 9 + Math.random() * 10, sw: 8 + Math.random() * 18, ph: Math.random() * 6.28, o: .55 + Math.random() * .45 }; }
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (document.hidden) { lastT = t; return; }
+    const dt = Math.min(.05, (t - (lastT || t)) / 1000); lastT = t;
+    if (canvas && !RM.matches) { const g = canvas.getContext('2d'); g.clearRect(0, 0, innerWidth, innerHeight);
+      flakes.forEach((f, i) => { f.y += f.vy * dt; f.ph += dt * .8; const x = f.x + Math.sin(f.ph) * f.sw;
+        if (f.y > innerHeight + 10) flakes[i] = newFlake(false);
+        g.globalAlpha = f.o; g.drawImage(sprite, x - f.r * 2, f.y - f.r * 2, f.r * 4, f.r * 4); }); g.globalAlpha = 1; }
+    if (++tick % 6 === 0) place();      // ~10 times a second: caps follow scrolling and re-renders
+  }
+
+  /* ---------- the cat ---------- */
+  const POSE = { happy: [192, 260, [52, 8, 180, 66, 7], [24, 92]], wink: [168, 260, [26, 6, 142, 58, -3], [36, 92]],
+    surprised: [174, 260, [28, 3, 158, 56, 0], [66, 104]], curious: [193, 260, [15, 10, 142, 70, -4], [96, 128]], grumpy: [151, 260, [20, 4, 134, 56, 0], [54, 112]] };
+  const ACTS = [
+    { k: 'gift', pose: 'happy', say: ['รับของขวัญไปเลย!', 'เมอร์รี่คริสต์มาส!', 'ของขวัญมาส่งแล้ว~'] },
+    { k: 'throw', pose: 'wink', say: ['ระวังนะ~ ปาหิมะ!', 'หลบเร็ว!'] },
+    { k: 'hit', pose: 'surprised', say: ['เฮ้ย! ใครปา!', 'โดนหิมะเต็มๆ!'] },
+    { k: 'wait', pose: 'curious', say: ['หิมะตกแล้วเหรอ?', 'ปีนี้หนาวไหมนะ'] },
+    { k: 'cold', pose: 'grumpy', say: ['หนาวจัง… ลง STOCK ก่อนนะ', 'บรื๋อ~ หนาว'] },
+    { k: 'snowman', pose: 'happy', say: ['ตุ๊กตาหิมะของฉันเอง!', 'สวัสดีปีใหม่ 2027!'] },
+  ];
+  const OUTFIT = { santa: [0.995, 1.15, 1.35], elf: [0.36, 0.95, 1.15], deer: [0.07, 0.75, 1.05] };
+  const PAD = { l: 44, t: 64, r: 52, b: 0 };
+  let cur = null, nextAt = 0;
+  const recol = {}, comp = {};
+  function hsv2rgb(h, s, v) { const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+    return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6]; }
+  function recolor(pose, outfit) {
+    const key = pose + outfit; if (recol[key]) return recol[key];
+    return recol[key] = new Promise(res => { const im = new Image(); im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height), a = d.data, [th, sm, vm] = OUTFIT[outfit];
+      for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 10) continue;
+        const r = a[i] / 255, gg = a[i + 1] / 255, b = a[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), v = mx, s = mx ? (mx - mn) / mx : 0;
+        if (s <= .28 || v <= .08 || mx === mn) continue;
+        let h = mx === r ? (gg - b) / (mx - mn) : mx === gg ? 2 + (b - r) / (mx - mn) : 4 + (r - gg) / (mx - mn); h = (h / 6 + 1) % 1;
+        if (h > .53 && h < .72) { const o = hsv2rgb(th, Math.min(1, s * sm), Math.min(1, v * vm)); a[i] = o[0] * 255; a[i + 1] = o[1] * 255; a[i + 2] = o[2] * 255; } }
+      g.putImageData(d, 0, 0); res(c.toDataURL('image/png')); }; im.onerror = () => res(MASCOT_ART[pose]); im.src = MASCOT_ART[pose]; });
+  }
+  const DEFS = '<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#E4EEF6"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2434F"/><stop offset="1" stop-color="#B81E2C"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3CCB6E"/><stop offset="1" stop-color="#15803D"/></linearGradient><linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A87652"/><stop offset="1" stop-color="#6E4529"/></linearGradient><filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".25"/></filter><pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="10" height="10" fill="#fff"/><rect width="5" height="10" fill="#E0303F"/></pattern></defs>';
+  function hat(o, b) { const [x0, y0, x1, y1, rot] = b, w = x1 - x0, cx = (x0 + x1) / 2, by = y1 - 6, T = `<g transform="rotate(${rot} ${cx} ${by})" filter="url(#s)">`;
+    if (o === 'santa') { let s = `${T}<path d="M${x0 - 4},${by} C${x0 + w * .05},${y0 - 10} ${x0 + w * .45},${y0 - 30} ${x0 + w * .8},${y0 - 24} C${x1 + 18},${y0 - 20} ${x1 + 30},${y0 + 6} ${x1 + 26},${y0 + 34} C${x1 + 10},${y0 + 16} ${x1 - 6},${y0 + 10} ${x1 - 8},${by} Z" fill="url(#r)"/><path d="M${x0 + w * .12},${by - 8} C${x0 + w * .2},${y0 + 4} ${x0 + w * .45},${y0 - 18} ${x0 + w * .7},${y0 - 20}" stroke="#fff" opacity=".28" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="${x0 - 10}" y="${by - 12}" width="${w + 20}" height="24" rx="12" fill="url(#f)"/>`;
+      for (let i = 0; i < 7; i++) s += `<circle cx="${x0 - 4 + (w + 8) * i / 6}" cy="${by - 12 + (i % 2 ? 2 : 4)}" r="6" fill="#fff"/>`;
+      return s + `<circle cx="${x1 + 26}" cy="${y0 + 38}" r="12" fill="url(#f)"/></g>`; }
+    if (o === 'elf') return `${T}<path d="M${x0 - 2},${by} C${x0 + w * .1},${y0 + 10} ${x0 + w * .4},${y0 - 26} ${x0 + w * .62},${y0 - 34} C${x0 + w * .78},${y0 - 40} ${x1 + 18},${y0 - 26} ${x1 + 30},${y0 - 10} C${x1 + 8},${y0 - 20} ${x0 + w * .8},${y0 - 20} ${x1 - 6},${by} Z" fill="url(#g)"/><rect x="${x0 - 8}" y="${by - 12}" width="${w + 16}" height="22" rx="8" fill="url(#p)" stroke="#9E1B26" stroke-width="1.5"/><circle cx="${x1 + 31}" cy="${y0 - 8}" r="9" fill="#FFC83D" stroke="#B7860B" stroke-width="1.5"/><rect x="${x1 + 27}" y="${y0 - 6}" width="8" height="2" fill="#B7860B"/></g>`;
+    const ant = (sx, dir) => { const p = `M${sx},${y0 + 12} C${sx + dir * 4},${y0 - 14} ${sx + dir * 10},${y0 - 30} ${sx + dir * 6},${y0 - 46} M${sx + dir * 5},${y0 - 14} C${sx + dir * 16},${y0 - 18} ${sx + dir * 22},${y0 - 26} ${sx + dir * 26},${y0 - 36} M${sx + dir * 7},${y0 - 30} C${sx - dir * 4},${y0 - 36} ${sx - dir * 8},${y0 - 42} ${sx - dir * 8},${y0 - 50}`;
+      return `<path d="${p}" stroke="#7A4B2A" stroke-width="8" fill="none" stroke-linecap="round"/><path d="${p}" stroke="#A86B3E" stroke-width="4" fill="none" stroke-linecap="round"/>`; };
+    let s = `${T}${ant(x0 + w * .24, -1)}${ant(x0 + w * .76, 1)}<path d="M${x0 - 6},${by} C${x0 - 6},${y0 - 22} ${x1 + 6},${y0 - 22} ${x1 + 6},${by} Z" fill="url(#n)"/><rect x="${x0 - 8}" y="${by - 12}" width="${w + 16}" height="20" rx="9" fill="#E9DCC9"/>`;
+    for (let i = 0; i < 8; i++) s += `<circle cx="${x0 - 2 + (w + 4) * i / 7}" cy="${by - 2}" r="2.2" fill="#C9302C"/>`;
+    return s + '</g>'; }
+  const flake = (x, y, s) => `<g transform="translate(${x},${y})" filter="url(#s)">${[0, 60, 120].map(r => `<line x1="${-s}" y1="0" x2="${s}" y2="0" stroke="#fff" stroke-width="2" stroke-linecap="round" transform="rotate(${r})"/>`).join('')}</g>`;
+  function prop(k, P) { const [px, py] = P[3];
+    if (k === 'gift') { const x = px + 4, y = py - 26; return `<g transform="translate(${x},${y})" filter="url(#s)"><rect x="-24" y="-18" width="48" height="38" rx="6" fill="url(#r)"/><rect x="-28" y="-26" width="56" height="12" rx="4" fill="#D62839"/><rect x="-5" y="-26" width="10" height="46" fill="#FFD25A"/><path d="M0,-26 C-10,-42 -26,-38 -18,-28 Z M0,-26 C10,-42 26,-38 18,-28 Z" fill="#FFD25A" stroke="#C99712" stroke-width="1.2"/></g>`; }
+    if (k === 'throw') return `<circle cx="${px}" cy="${py - 20}" r="14" fill="url(#f)" filter="url(#s)"/><circle cx="${px - 5}" cy="${py - 25}" r="4" fill="#fff"/>${flake(150, 40, 5)}`;
+    if (k === 'hit') { const x = 120, y = 30; return `<g filter="url(#s)"><path d="M${x - 22},${y} q4,-14 14,-10 q4,-12 14,-4 q12,-6 14,6 q10,4 2,12 q4,10 -10,8 q-6,10 -16,2 q-14,4 -14,-6 q-8,-4 -4,-8z" fill="#fff"/>${[[-36, -14, 4], [30, -20, 3], [40, 6, 4], [-30, 16, 3], [4, -30, 3]].map(([a, b, r]) => `<circle cx="${x + a}" cy="${y + b}" r="${r}" fill="#fff"/>`).join('')}</g>`; }
+    if (k === 'wait') return flake(160, 30, 6) + flake(180, 80, 4) + flake(10, 110, 5) + flake(150, 150, 4);
+    if (k === 'cold') return flake(140, 30, 5) + flake(-6, 70, 5) + ['M-14,120 l-10,-4', 'M-14,134 l-12,0', 'M150,140 l10,-4', 'M150,154 l12,0'].map(d => `<path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`).join('');
+    return `<g transform="translate(-18,226) scale(.95)" filter="url(#s)"><circle r="22" fill="url(#f)"/><circle cy="-30" r="15" fill="url(#f)"/><circle cx="-5" cy="-33" r="2" fill="#222"/><circle cx="5" cy="-33" r="2" fill="#222"/><path d="M0,-29 l10,3 l-10,2z" fill="#F08A24"/><rect x="-16" y="-20" width="32" height="6" rx="3" fill="#E0303F"/><rect x="6" y="-18" width="6" height="14" rx="3" fill="#E0303F"/><rect x="-12" y="-56" width="24" height="14" rx="2" fill="#222"/><rect x="-17" y="-44" width="34" height="4" rx="2" fill="#222"/></g>`; }
+  async function composed(st) {
+    const key = st.outfit + st.act.k; if (comp[key]) return comp[key];
+    const P = POSE[st.act.pose], [W, H] = P, base = await recolor(st.act.pose, st.outfit);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W + PAD.l + PAD.r}" height="${H + PAD.t}" viewBox="${-PAD.l} ${-PAD.t} ${W + PAD.l + PAD.r} ${H + PAD.t}">${DEFS}<image href="${base}" xlink:href="${base}" width="${W}" height="${H}"/>${hat(st.outfit, P[2])}${prop(st.act.k, P)}</svg>`;
+    return comp[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function roll(force) {
+    const outs = Object.keys(OUTFIT); let n;
+    do { n = { outfit: pick(outs), act: pick(ACTS) }; } while (cur && n.outfit === cur.outfit && n.act.k === cur.act.k);
+    if (cur && !force && Math.random() < .5) n.outfit = cur.outfit;      // often only the action changes
+    n.say = pick(n.act.say); cur = n; nextAt = Date.now() + 15000 + Math.random() * 10000;
+    paintCats(true);
+  }
+  // the padded art (hat / props stick out) is sized so the cat itself keeps its size and feet stay on the same line
+  function fit(img, st) {
+    const P = POSE[st.act.pose], [W, H] = P;
+    if (!img.dataset.xmBox) { const cs = getComputedStyle(img); img.dataset.xmBox = JSON.stringify([img.offsetWidth, img.offsetHeight, parseFloat(cs.marginTop) || 0, parseFloat(cs.marginLeft) || 0, parseFloat(cs.marginRight) || 0]); }
+    const [bw, bh, mt, ml, mr] = JSON.parse(img.dataset.xmBox); if (!bw || !bh) return;
+    const s = Math.min(bw / W, bh / H), nw = (W + PAD.l + PAD.r) * s, nh = (H + PAD.t) * s, l = ml + bw / 2 - (PAD.l + W / 2) * s;
+    Object.assign(img.style, { width: nw + 'px', height: nh + 'px', maxWidth: 'none', marginTop: (mt + bh - nh) + 'px', marginLeft: l + 'px', marginRight: (mr + bw - nw - (l - ml)) + 'px' });
+  }
+  async function paintCats(changed) {
+    if (!cur) return;
+    const imgs = [...document.querySelectorAll(CATS)]; if (!imgs.length) return;
+    const src = await composed(cur);
+    imgs.forEach(img => {
+      if (img.dataset.xmSrc === src) return;
+      if (!img.dataset.xmOrig) img.dataset.xmOrig = img.getAttribute('src');
+      fit(img, cur); img.dataset.xmSrc = src; img.src = src; img.classList.add('xm-cat');
+      if (changed && !RM.matches) { img.classList.remove('xm-pop'); void img.offsetWidth; img.classList.add('xm-pop'); }
+      const say = img.parentElement && img.parentElement.querySelector('.mo-cat-say');
+      if (say && changed) { if (say.dataset.xmOrig === undefined) say.dataset.xmOrig = say.textContent;
+        say.textContent = cur.say; say.classList.add('xm-say'); clearTimeout(say._xm);
+        say._xm = setTimeout(() => { say.textContent = say.dataset.xmOrig; say.classList.remove('xm-say'); }, 4500); }
+    });
+  }
+  function restoreCats() { document.querySelectorAll('img.xm-cat').forEach(img => { img.src = img.dataset.xmOrig; ['width', 'height', 'maxWidth', 'marginTop', 'marginLeft', 'marginRight'].forEach(k => img.style[k] = '');
+    img.classList.remove('xm-cat', 'xm-pop'); delete img.dataset.xmSrc; delete img.dataset.xmBox; }); }
+
+  /* ---------- Officer · one-time welcome (first open after this update): the cat throws a snowball at the screen,
+     a big gift box pops open, "Merry Christmas". ~6 s, tap / Esc skips, never shown again on this device. ---------- */
+  const INTRO = 'xmIntro27';
+  async function intro() {
+    try { if (localStorageGet(INTRO) === '1') return; } catch (x) { }
+    if (!(typeof App !== 'undefined' && App.officer)) return;
+    try { localStorageSet(INTRO, '1'); } catch (x) { }
+    const a = await composed({ outfit: 'santa', act: ACTS[1] }), b = await composed({ outfit: 'santa', act: ACTS[0] });
+    const el = document.createElement('div'); el.className = 'xi' + (RM.matches ? ' rm' : '');
+    let conf = ''; const C = ['#E63946', '#22C38E', '#FFC83D', '#fff', '#4DB8FF'];
+    for (let i = 0; i < 46; i++) { const ang = Math.random() * Math.PI * 2, d = 140 + Math.random() * 260;
+      conf += `<i style="--x:${Math.cos(ang) * d}px;--y:${Math.sin(ang) * d - 80}px;--r:${Math.random() * 540 - 270}deg;background:${C[i % 5]};${i % 3 ? '' : 'border-radius:50%;'}"></i>`; }
+    el.innerHTML = `<div class="xi-bg"></div>
+      <img class="xi-cat a" src="${a}" alt=""><img class="xi-cat b" src="${b}" alt="">
+      <div class="xi-ball"></div>
+      <svg class="xi-splat" viewBox="-120 -110 240 230"><g fill="#fff"><path d="M-70,-10 C-80,-50 -40,-80 -10,-60 C10,-95 60,-80 58,-40 C95,-40 100,10 66,24 C80,60 40,82 12,60 C-6,92 -54,80 -52,46 C-92,44 -100,4 -70,-10 Z"/><path d="M-20,56 q4,40 -2,52 q-8,6 -10,-6 q2,-20 -4,-40z M34,62 q6,22 0,30 q-8,4 -8,-6 q2,-12 -2,-22z M64,20 q20,10 24,24 q0,8 -8,4 q-8,-10 -20,-14z"/>
+        <circle cx="-96" cy="-46" r="8"/><circle cx="92" cy="-62" r="6"/><circle cx="-84" cy="40" r="5"/><circle cx="102" cy="44" r="7"/><circle cx="0" cy="-104" r="5"/></g><path d="M-40,-40 C-20,-60 20,-58 36,-38" stroke="#E4EEF6" stroke-width="6" fill="none" stroke-linecap="round"/></svg>
+      <div class="xi-gift"><div class="xi-lid"><span class="bow"></span></div><div class="xi-box"></div><div class="xi-conf">${conf}</div></div>
+      <div class="xi-txt"><b>Merry Christmas</b><span>สุขสันต์วันคริสต์มาส · HRM STOCK</span></div>
+      <button class="xi-skip">แตะเพื่อเริ่มใช้งาน</button>`;
+    document.body.appendChild(el);
+    const close = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 380); removeEventListener('keydown', k); };
+    const k = e => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
+    el.addEventListener('click', close); addEventListener('keydown', k); setTimeout(close, RM.matches ? 5000 : 9000);
+  }
+  /* ---------- start / stop ---------- */
+  let mo = null, timer = 0;
+  function start() {
+    if (layer || !on()) return;
+    document.documentElement.classList.add('xm-on');
+    layer = document.createElement('div'); layer.id = 'xm-layer'; document.body.appendChild(layer);
+    canvas = document.createElement('canvas'); canvas.id = 'xm-snow'; document.body.appendChild(canvas);
+    sprite = makeSprite(); resize(); addEventListener('resize', resize);
+    raf = requestAnimationFrame(frame);
+    mo = new MutationObserver(() => { if (cur) paintCats(false); }); mo.observe(document.body, { childList: true, subtree: true });
+    timer = setInterval(() => { if (!document.hidden && Date.now() > nextAt) roll(false); }, 2000);
+    roll(true);
+    const wait = (n = 0) => { if (typeof App !== 'undefined' && App.info) return setTimeout(intro, 500); if (n < 60) setTimeout(() => wait(n + 1), 500); };
+    wait();
+  }
+  function stop() {
+    cancelAnimationFrame(raf); raf = 0; clearInterval(timer); mo && mo.disconnect(); mo = null;
+    layer && layer.remove(); canvas && canvas.remove(); layer = canvas = null; capEls.clear(); lightEls.clear();
+    removeEventListener('resize', resize); document.documentElement.classList.remove('xm-on'); restoreCats(); cur = null;
+  }
+  function set(offNow) { try { localStorageSet(KEY, offNow ? '1' : ''); } catch (x) { } offNow ? stop() : start(); }
+  // clicks: flick the snow off a capped button; tap the cat → new outfit / action
+  document.addEventListener('pointerdown', e => { if (!layer) return;
+    const b = e.target.closest && e.target.closest(CAPS); if (b) flick(b);
+    if (e.target.closest && e.target.closest('img.xm-cat')) { nextAt = 0; roll(false); } }, true);
+  const card = () => !season() ? '' : `<section class="card xm-set"><div class="card-h"><span class="xm-ico">❄</span><div><b>ธีมคริสต์มาส</b><small>หิมะตก · หิมะบนปุ่ม · แมวชุดซานต้า · ถึง 6 ม.ค. 2027</small></div>
+    <span class="grow"></span><button class="btn ${off() ? 'btn-primary' : 'btn-ghost'}" data-xmtog>${off() ? 'เปิด' : 'ปิด'}ธีมคริสต์มาส</button></div>
+    <p class="hint" style="margin:6px 0 0">ตั้งค่าเฉพาะเครื่องนี้ · เป็นของตกแต่ง ไม่แตะข้อมูลในระบบ</p></section>`;
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-xmtog]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation(); const nowOff = !off(); set(nowOff);
+    toast(nowOff ? 'ปิดธีมคริสต์มาสแล้ว' : 'เปิดธีมคริสต์มาสแล้ว', 'เฉพาะเครื่องนี้', 'info');
+    const s = t.closest('.xm-set'); if (s) s.outerHTML = card();
+    const li = t.closest('.mo-li'); if (li) li.outerHTML = moRow(); }, true);
+  const moRow = () => !season() ? '' : `<button class="mo-li" data-xmtog><span class="xm-ico sm">❄</span><span class="t"><b>ธีมคริสต์มาส</b><small>${off() ? 'ปิดอยู่ · แตะเพื่อเปิด' : 'เปิดอยู่ · แตะเพื่อปิด'} · ถึง 6 ม.ค. 2027</small></span>${ic('chevR', 'sm')}</button>`;
+  if (typeof Mascot !== 'undefined' && Mascot.card) { const C = Mascot.card.bind(Mascot); Mascot.card = function (...a) { return C(...a) + card(); }; }
+  if (typeof MOff !== 'undefined' && MOff.pMe) { const P = MOff.pMe; MOff.pMe = function (...a) { const r = P.apply(this, a);
+    if (r && r.html) r.html = r.html.replace('<button class="mo-li" data-desk>', moRow() + '<button class="mo-li" data-desk>'); return r; }; }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 600)); else setTimeout(start, 600);
+  return { start, stop, set, on, roll, intro };
 })();
 
