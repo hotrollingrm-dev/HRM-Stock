@@ -780,3 +780,39 @@ body.mb-homeadd .mb-sheet [data-ok],body.mb-homeadd .mb-sheet [data-rm]{display:
 .vf-r.odd{background:#FFF8F7}.vf-r .d{grid-column:1/-1;padding:2px 0 10px 32px}.vf-r .d[hidden]{display:none}.vf-r .d>div{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr 80px;gap:12px;padding:5px 0;font-size:14px}.vf-r .d .g{color:#147A3D}.vf-r .d .neg{color:#B02A30;font-weight:700}
 .mb-feed{display:none}   /* same facts as “บันทึก / แก้ไขล่าสุด” */
 
+/* ===== patch 031-check.css ===== */
+/* v4.01 · ลงของที่ใช้ | เช็คของ */
+.ck2{position:relative;z-index:3;display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #141414;border-radius:14px;overflow:hidden;background:#fff;color:#141414;text-align:left}
+.ck2 .ck-h{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;padding:12px}
+.ck2 .ck-h+.ck-h{border-left:1.5px solid #141414}
+.ck2 small{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#4A5160}.ck2 small svg{width:16px;height:16px;flex:none}
+.ck2 .ck-h>b{font-size:18px;line-height:1.3;color:#141414}
+.ck2 p{margin:0;font-size:13.5px;line-height:1.45;color:#4A5160}
+.ck2 .wait{background:#FFF3E6}.ck2 .wait>b{color:#A84300}.ck2 .ok{background:#EAF7EF}.ck2 .ok>b{color:#14693A}.ck2 .off{background:#F3F4F6}
+.ck2 ul{list-style:none;margin:0;padding:0;width:100%}
+.ck2 li{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:2px 8px;padding:5px 0;font-size:14px;line-height:1.35;border-top:1px solid rgba(20,20,20,.1)}
+.ck2 li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ck2 li strong{color:#B02A30;white-space:nowrap}.ck2 li strong.g{color:#14693A}.ck2 li strong small{display:inline;font-size:12px}
+.ck2 .h-sh{font-style:normal;font-size:12px;padding:0 7px}
+.ck2 .more{font-style:normal;font-size:13px;color:#4A5160}
+.ck2 button,.mo-banner .ck2 button{margin:auto 0 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;padding:0 10px;border:1.5px solid #141414;border-radius:10px;background:#fff;color:#141414;font:inherit;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:none;cursor:pointer}
+.ck2 button.p,.mo-banner .ck2 button.p{background:#141414;color:#fff}
+.ck2 .ck-no{margin-top:auto;display:inline-flex;align-items:center;gap:6px;min-height:46px;font-size:13.5px;color:#4A5160}
+.ck2.ph{margin-top:12px}.ck2.ph li{grid-template-columns:auto auto 1fr}.ck2.ph li span{grid-column:1/-1;grid-row:2;white-space:normal}.ck2.ph li strong{justify-self:end}
+.ck2.pc{margin:14px 0 0}.ck2.pc .ck-h{padding:14px 18px}.ck2.pc .ck-h>b{font-size:21px}.ck2.pc button{width:auto;min-width:150px}
+.dk-cat .ck2.pc{margin:12px 14px 0}
+.cc-hero .ck2{margin:4px 22px 18px;border-color:rgba(11,95,126,.28)}.cc-hero .ck2 .ck-h+.ck-h{border-color:rgba(11,95,126,.28)}
+.cc-hero .ck2 button{border-color:#0B7EA3;color:#0B5F7E}.cc-hero .ck2 button.p{background:#0B7EA3;color:#fff}
+/* the check sheet */
+.ck-t{margin:16px 0 4px;font-size:15px}
+.ck-l button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 2px;border:0;border-bottom:1px solid rgba(20,20,20,.12);background:none;color:inherit;font:inherit;text-align:left}
+.ck-l span{flex:1;min-width:0}.ck-l b{display:block;font-size:15.5px}.ck-l small{font-size:13px;color:#5B6472}.ck-l .on span small{color:#14693A;font-weight:600}
+.ck-l strong{font-size:17px;white-space:nowrap}.ck-l strong.neg{color:#B02A30}.ck-l svg{color:#8A8F98}
+/* placement inside the cat frame */
+.mo-banner .ck2 li b{font-size:15px;font-weight:800;line-height:1.3;color:#141414}.mo-banner .ck2 .ck-h>b{font-weight:800}.mo-banner .ck2 .wait>b{color:#A84300}.mo-banner .ck2 .ok>b{color:#14693A}
+.mo-banner .ck2.ph{flex:0 0 calc(100% - 20px);margin:0 10px 10px}.mo-banner .ck2+.tb-list{margin-top:0}
+.mo-banner.top:has(.ck2.ph)>div:first-child>b{font-size:23px;white-space:nowrap}
+.mo-banner.dk-cat>.tx{max-width:40%}
+.mo-banner.dk-cat .ck2.pc{flex:1 1 520px;align-self:stretch;margin:20px 14px 14px 0}
+.dk-cat:has(.ck2) img{margin:0 24px -8px auto!important}.dk-cat:has(.ck2) .g-ring,.dk-cat:has(.ck2) .mo-cat-say{display:none}
+@media (max-width:1500px){.mo-banner.dk-cat>.tx{max-width:60%}.mo-banner.dk-cat .ck2.pc{flex:0 0 calc(100% - 28px);margin:0 14px 14px}}
+
