@@ -824,3 +824,10 @@ body.mb-homeadd .mb-sheet [data-ok],body.mb-homeadd .mb-sheet [data-rm]{display:
 @media (max-width:1500px){.mo-banner.dk-cat>.tx{max-width:60%}.mo-banner.dk-cat .ck2.pc{flex:0 0 calc(100% - 28px);margin:0 14px 14px}}
 .ck-nw{white-space:nowrap}
 
+#save.ck-go{background:#147A3D;border-color:#147A3D;color:#fff}#save.ck-go small,#save.ck-go .en{color:rgba(255,255,255,.85)}
+.ck-done{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:rgba(15,20,25,.38);transition:opacity .2s;animation:ckIn .2s ease-out}.ck-done.out{opacity:0}
+.ck-done>div{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:280px;padding:28px 32px;border-radius:20px;background:#fff;color:#141414;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.ck-done i{display:grid;place-items:center;width:68px;height:68px;margin-bottom:6px;border-radius:50%;background:#147A3D;color:#fff}.ck-done i svg{width:36px;height:36px}
+.ck-done b{font-size:24px;white-space:nowrap}.ck-done span{font-size:16px;white-space:nowrap}.ck-done small{font-size:14px;color:#4A5160;white-space:nowrap}
+@keyframes ckIn{from{opacity:0}}
+
