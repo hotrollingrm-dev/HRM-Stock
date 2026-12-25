@@ -1,4 +1,4 @@
-const HRM_BUILD={v:"4.05",d:"2026-12-25"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
+const HRM_BUILD={v:"4.06",d:"2026-12-25"},$=(t,e=document)=>e.querySelector(t),$$=(t,e=document)=>[...e.querySelectorAll(t)],esc=t=>String(t??"").replace(/[&<>"']/g,e=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[e]),Perf={mode(){return localStorageGet("perf")||"auto"},lite(){return document.documentElement.classList.contains("lite")},init(){const t=this.mode(),e=navigator.hardwareConcurrency||8,s=navigator.deviceMemory||8;let a=t==="lite";t==="auto"&&(a=localStorageGet("perfAuto")==="lite"||e<=4||s<=4||matchMedia("(prefers-reduced-motion: reduce)").matches||this.softGpu()),document.documentElement.classList.toggle("lite",!!a),t==="auto"&&!a&&setTimeout(()=>this.probe(),3e3)},softGpu(){try{const t=document.createElement("canvas").getContext("webgl");if(!t)return!0;const e=t.getExtension("WEBGL_debug_renderer_info"),s=e?String(t.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(s)}catch{return!1}},probe(){let t=0;const e=performance.now(),s=()=>{t++;const a=performance.now()-e;if(a<1500)return requestAnimationFrame(s);a/t>28&&(localStorageSet("perfAuto","lite"),document.documentElement.classList.add("lite"),typeof toast=="function"&&toast("เปิดโหมดลื่นอัตโนมัติ","เครื่องนี้ทำงานช้า — ปิดเอฟเฟกต์กระจกให้แล้ว · เปลี่ยนได้ที่ ตั้งค่า","info"))};requestAnimationFrame(s)},set(t){localStorageSet("perf",t),t!=="auto"&&localStorageSet("perfAuto",""),this.init()}};Perf.init();function debounce(t,e=140){let s;return function(...a){clearTimeout(s),s=setTimeout(()=>t.apply(this,a),e)}}const Outbox={K:"outbox",busy:null,all(){try{return JSON.parse(localStorageGet(this.K)||"[]")}catch{return[]}},save(t){localStorageSet(this.K,JSON.stringify(t)),this.paint()},pending(t){return this.all().find(e=>e.name==="day_save"&&e.args[0]===t&&!e.error)},add(t,e,s){const a=this.all().filter(n=>!(n.name===t&&n.args[0]===e[0]));return a.push({id:Date.now()+"-"+Math.random().toString(36).slice(2,6),name:t,args:e,label:s||"",at:Date.now()}),this.save(a),this.flush(),a.length},flush(){return this.busy?this.busy:(this.busy=(async()=>{let t=!1;for(;;){const e=this.all(),s=e.find(a=>!a.error);if(!s)break;try{await api(s.name,...s.args),t=!0,this.save(this.all().filter(a=>a.id!==s.id))}catch(a){if(a.network)break;this.save(this.all().map(n=>n.id===s.id?Object.assign({},n,{error:a.message}):n)),toast("ส่งข้อมูลไม่สำเร็จ",`${esc(s.label)} — ${esc(a.message)}`,"err")}}if(t){toast("ส่งข้อมูลแล้ว ✓","บันทึกขึ้นระบบเรียบร้อย","info");try{await App.bumpRev()}catch{}}return this.busy=null,!this.all().some(e=>!e.error)})(),this.busy)},paint(){const t=this.all(),e=t.length,s=t.some(a=>a.error);document.querySelectorAll("[data-outbox]").forEach(a=>{a.classList.toggle("hidden",!e),a.classList.toggle("bad",s);const n=a.querySelector("b");n&&(n.textContent=e)})},chip(){return`<button class="ob-chip hidden" data-outbox title="ข้อมูลที่บันทึกไว้ในเครื่อง รอส่งขึ้นระบบ — กดเพื่อส่งตอนนี้">${ic("upload","sm")}รอส่ง <b>0</b></button>`},init(){window.addEventListener("online",()=>this.flush()),setInterval(()=>{this.all().some(t=>!t.error)&&!document.hidden&&this.flush()},2e4),document.addEventListener("click",t=>{if(!t.target.closest("[data-outbox]"))return;const s=this.all().filter(a=>a.error);s.length&&(toast("รายการที่ส่งไม่ผ่าน",s.map(a=>esc(a.label)+": "+esc(a.error)).join("<br>")+"<br>แก้ไขแล้วบันทึกใหม่ — รายการนี้ถูกลบออกจากคิว","err"),this.save(this.all().filter(a=>!a.error))),this.flush()}),this.all().length&&setTimeout(()=>this.flush(),1500)}},Warm={on(){return IS_GAS},key(t){return"warm."+t+"."+(localStorageGet("token")?"o":"p")},get(t){if(!this.on())return null;try{const e=JSON.parse(localStorageGet(this.key(t))||"null");return e&&Date.now()-e.at<7*864e5?e.d:null}catch{return null}},set(t,e){if(!(!this.on()||!e))try{localStorageSet(this.key(t),JSON.stringify({at:Date.now(),d:e}))}catch{}}},IS_WEB=!!window.HRM_WEB,IS_GAS=IS_WEB||!!(window.google&&window.google.script&&window.google.script.run),SRC_LABEL=IS_GAS?"Google Sheets":"ไดร์ฟกลาง",bridgeReady=new Promise(t=>{if(IS_GAS||window.pywebview?.api)return t(!0);let e=!1;window.addEventListener("pywebviewready",()=>{e=!0,t(!0)}),setTimeout(async()=>{if(e||window.pywebview?.api)return t(!0);try{const s=await fetch("/api/get_rev",{method:"POST",body:"[]"});s.ok&&(s.headers.get("content-type")||"").includes("json")&&t(!0)}catch{}},250)});function gasCtx(){return{token:localStorageGet("token")||"",machine:localStorageGet("machine")||"",name:localStorageGet("officerName")||"",today_override:window.HRM_TODAY||""}}function gasCall(t,e){return IS_WEB?fetch("/api/"+encodeURIComponent(t),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({args:e,ctx:gasCtx()})}).then(s=>s.text()):new Promise((s,a)=>google.script.run.withSuccessHandler(s).withFailureHandler(a).api(t,JSON.stringify(e),JSON.stringify(gasCtx())))}const API_READS=new Set(["get_rev","app_info","dashboard","day_get","days_status","missing_days","month_get","stock_list","orders_list","receipts_list","materials_list","material_check","a3_pages","documents_list","export_range","notes_list","shop_catalog","shop_requests","adjust_list","spend_summary","price_history","stock_trend","backup_list","backup_schedule_get","shop_request_get","audit_list","scan_open","open_folder"]),READ_CACHE=new Set(["stock_list","orders_list","receipts_list","materials_list","days_status","missing_days","month_get","day_get","documents_list","notes_list","shop_catalog","shop_requests","shop_request_get","adjust_list","spend_summary","price_history","stock_trend","audit_list","a3_pages","backup_list"]),RC={m:new Map,key(t,e){const s=typeof App<"u"?App:null;return!IS_GAS||!s||s.rev==null||s._noCache||!READ_CACHE.has(t)?null:t+"|"+JSON.stringify(e)+"|"+s.rev+"|"+(s.info&&s.info.today)+"|"+(localStorageGet("token")?"o":"p")},get(t){if(!t)return;const e=this.m.get(t);return e===void 0?void 0:JSON.parse(e)},put(t,e){if(t)try{this.m.set(t,JSON.stringify(e)),this.m.size>80&&this.m.delete(this.m.keys().next().value)}catch{}},clear(){this.m.clear()}};async function api(t,...e){await bridgeReady;const s=RC.key(t,e),a=RC.get(s);if(a!==void 0)return a;let n;try{IS_GAS?n=JSON.parse(await gasCall(t,e)):window.pywebview?.api?n=await window.pywebview.api.call(t,e):n=await(await fetch("/api/"+t,{method:"POST",body:JSON.stringify(e)})).json()}catch{App.setOnline(!1);const l=new Error(IS_GAS?"เชื่อมต่อ Google ไม่ได้ — ตรวจสอบอินเทอร์เน็ต":"เชื่อมต่อข้อมูลไม่ได้ — ตรวจสอบไดร์ฟกลาง");throw l.network=!0,l}if(n.ok&&/^(app_info|set_role|set_machine|set_officer_name)$/.test(t)&&n.data&&n.data.ready!==void 0&&(n.ctx&&"token"in n.ctx&&localStorageSet("token",n.ctx.token||""),Warm.set("info",n.data)),n.ctx&&("token"in n.ctx&&localStorageSet("token",n.ctx.token||""),"machine"in n.ctx&&localStorageSet("machine",n.ctx.machine||""),"name"in n.ctx&&localStorageSet("officerName",n.ctx.name||"")),!API_READS.has(t)&&typeof App<"u"&&(App._dash=null,RC.clear()),n.need_login&&IS_WEB){TeamGate.show();const i=new Error(n.error||"กรุณาใส่รหัสทีม");throw i.needLogin=!0,i}if(!n.ok)throw new Error(n.error||"เกิดข้อผิดพลาด");return RC.put(s,n.data),n.data}function openUrl(t){t&&window.open(t,"_blank","noopener")}async function printHtml(t,e){if(await bridgeReady,!IS_GAS&&window.pywebview?.api)return window.pywebview.api.print_html(t,e);const s=typeof FONT_DATA<"u"?t.replace(/__FONTS__([\w.-]+)/g,(n,i)=>FONT_DATA[i]||""):t.replaceAll("__FONTS__","fonts/"),a=document.createElement("iframe");a.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0",document.body.appendChild(a),a.contentDocument.open(),a.contentDocument.write(s),a.contentDocument.close(),setTimeout(()=>a.remove(),6e4)}function downloadB64(t,e,s){const a=atob(t),n=new Uint8Array(a.length);for(let o=0;o<a.length;o++)n[o]=a.charCodeAt(o);const i=URL.createObjectURL(new Blob([n],{type:s||"application/octet-stream"})),l=document.createElement("a");l.href=i,l.download=e,document.body.appendChild(l),l.click(),setTimeout(()=>{URL.revokeObjectURL(i),l.remove()},4e3)}const TeamGate={shown:!1,async join(){const t=new URLSearchParams(location.search),e=t.get("join");if(!e)return!1;t.delete("join"),history.replaceState(null,"",location.pathname+(t.toString()?"?"+t:"")+location.hash);try{const s=await(await fetch("/api/team_login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({join:e})})).json();return s.ok?!1:(this.show(s.error),!0)}catch{return!1}},show(t){if(this.shown)return;this.shown=!0;const e=document.body.dataset.view==="widget",s=new Date,a=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];document.documentElement.getAttribute("data-skin")||document.documentElement.setAttribute("data-skin","rose"),document.getElementById("root").innerHTML=`<div class="tg2 ${e?"w":""}">
       <div class="tg2-l">
         <form class="tg2-glass tg-f" autocomplete="on">
           <div class="tg2-top"><span class="tg2-mark">${typeof art=="function"?art("logo",26):""}</span><span class="tg2-pill">HRM STOCK</span></div>
@@ -1172,7 +1172,7 @@ const HRM_BUILD={v:"4.05",d:"2026-12-25"},$=(t,e=document)=>e.querySelector(t),$
       </div>${this.byline(t)}
     </article>`},bind(){const t=$("#root");typeof PushUI<"u"&&IS_WEB&&PushUI.dot(),Inbox.badge(),t.onclick=a=>{const n=a.target,i=n.closest("[data-goday]");if(i)return this.load(i.dataset.goday);const l=n.closest("[data-day]");if(l&&!l.disabled){const c=pd(this.date);return c.setDate(c.getDate()+ +l.dataset.day),this.load(iso(c))}if(n.closest("[data-push]"))return Inbox.sheet();if(n.closest("[data-moff]"))return Mobile.backTo=null,MOff.start("home");if(n.closest("[data-desk]")){localStorageSet("view","desktop");try{sessionStorage.setItem("hrm.desk","1")}catch{}location.hash="home",location.reload();return}const o=n.closest("[data-ck]");if(o){const c=+o.dataset.ck;return this.checked.has(c)?this.checked.delete(c):this.checked.add(c),this.draw()}if(n.closest("[data-carry]")){this.carryOpen=!this.carryOpen,n.closest(".mb-carry").classList.toggle("open",this.carryOpen);return}if(n.closest("[data-add]"))return this.pick();const r=n.closest("[data-edit]");if(r)return this.editor(+r.dataset.edit);const d=n.closest("[data-needpick]");if(d){const c=+d.dataset.needpick;return this.cart.has(c)?this.cart.delete(c):this.cart.add(c),this.redrawShop()}if(n.closest("[data-needall]")){const c=this.needRows();return c.some(u=>this.cart.has(u.id))?this.cart.clear():c.forEach(u=>this.cart.add(u.id)),this.redrawShop()}if(n.closest("[data-needgo]"))return this.orderSheet([...this.cart]);if(n.closest("[data-save]"))return this.confirm(!1);if(n.closest("[data-nouse]"))return this.confirm(!0)};const e=$("#mb-dp");e&&(e.onchange=()=>{e.value&&e.value<=App.today&&this.load(e.value)});const s=$("#mb-name");s&&(s.oninput=()=>{s.classList.remove("err")})},sheet(t,e){const s=document.createElement("div");s.className="mb-scrim";const a=document.createElement("div");a.className="mb-sheet",a.innerHTML=`<div class="grab"></div>${nowrapTh(t)}`,document.body.append(s,a),requestAnimationFrame(()=>{s.classList.add("in"),a.classList.add("in")});const n=()=>{s.classList.remove("in"),a.classList.remove("in"),setTimeout(()=>{s.remove(),a.remove()},440)};return s.onclick=n,e&&e(a,n),n},pick(){const t=this.day.rows.filter(e=>e.status==="active");this.sheet(`<div class="mb-sheet-h">${bi("เลือกรายการที่ใช้ / รับ","SELECT MATERIAL")}</div>
       <label class="mb-search">${ic("search","sm")}<input id="mb-q" placeholder="ค้นหาชื่อ เช่น SRR, TEA…" autocomplete="off"></label>
-      <div class="mb-pick" id="mb-pl"></div>`,(e,s)=>{const a=n=>{n=(n||"").toLowerCase().trim(),e.querySelector("#mb-pl").innerHTML=t.filter(i=>!n||(i.name+" "+i.code+" "+(i.name_en||"")).toLowerCase().includes(n)).map(i=>`<button class="mb-prow ${this.entries[i.id]?"has":""}" data-p="${i.id}"><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${this.entries[i.id]?" · มีในรายการแล้ว":""}</small></span><span class="v num">${fmtN(i.after??i.before)} <small>${esc(i.unit)}</small></span>${ic("chevR","sm")}</button>`).join("")||'<div class="mb-none" style="margin:12px 0"><div><b>ไม่พบรายการ</b></div></div>'};a(""),e.querySelector("#mb-q").oninput=n=>a(n.target.value),e.querySelector("#mb-pl").onclick=n=>{const i=n.target.closest("[data-p]");i&&(s(),setTimeout(()=>this.editor(+i.dataset.p),200))}})},editor(t,e){const s=this.day.rows.find(o=>o.id===t);if(!s)return;const a=this.entries[t]||{},n={used:s.used,received:s.received},i=a.add||{},l=o=>n[o]!==null&&n[o]!==void 0;this.sheet(`<div class="mb-sheet-h">${bi(s.name,s.code+" · "+s.unit)}</div>
+      <div class="mb-pick" id="mb-pl"></div>`,(e,s)=>{const a=n=>{n=(n||"").toLowerCase().trim(),e.querySelector("#mb-pl").innerHTML=t.filter(i=>!n||(i.name+" "+i.code+" "+(i.name_en||"")).toLowerCase().includes(n)).map(i=>`<button class="mb-prow ${this.entries[i.id]?"has":""}" data-p="${i.id}"><span class="t"><b>${esc(i.name)}</b><small>${esc(i.code)}${this.entries[i.id]?" · มีในรายการแล้ว":""}</small></span><span class="v num">${fmtN(i.after??i.before)} <small>${esc(i.unit)}</small></span>${ic("chevR","sm")}</button>`).join("")||'<div class="mb-none" style="margin:12px 0"><div><b>ไม่พบรายการ</b></div></div>'};a(""),e.querySelector("#mb-q").oninput=n=>a(n.target.value),e.querySelector("#mb-pl").onclick=n=>{const i=n.target.closest("[data-p]");i&&(s(),setTimeout(()=>this.editor(+i.dataset.p),window.MS_SWAP||200))}})},editor(t,e){const s=this.day.rows.find(o=>o.id===t);if(!s)return;const a=this.entries[t]||{},n={used:s.used,received:s.received},i=a.add||{},l=o=>n[o]!==null&&n[o]!==void 0;this.sheet(`<div class="mb-sheet-h">${bi(s.name,s.code+" · "+s.unit)}</div>
       <div class="mb-ed-bal"><span>ยอดยกมา (ทั้งหมด)</span><b class="num">${fmtN(s.before)} <small>${esc(s.unit)}</small></b></div>
       <div class="mb-ed">
         <label class="mb-num u ${l("used")?"add":""}"><span>${l("used")?bi("ใช้เพิ่มรอบนี้",`บันทึกแล้ว ${fmtN(n.used)} ${s.unit}`):bi("ใช้ไป","USED")}</span><input id="ed-u" class="num" inputmode="decimal" value="${l("used")?i.used??"":a.used??""}" placeholder="${l("used")?"+0":"0"}" autocomplete="off"><small>${esc(s.unit)}</small></label>
@@ -1214,7 +1214,7 @@ const HRM_BUILD={v:"4.05",d:"2026-12-25"},$=(t,e=document)=>e.querySelector(t),$
         <b>${s.map(o=>`${esc(o.material.name)} <em>${fmtN(o.remaining_qty)} ${esc(o.material.unit)}</em>`).join(" · ")}</b></div><span class="n">${s.length}</span></button>`:"";if(!e)return`${n}<div class="mo-h3"><b>${ic("drum","sm")} ใครใช้อะไรล่าสุด</b></div><div class="mo-box h-feed"><div class="mb-loading" style="min-height:90px"><span class="spin"></span></div></div>`;const i=e.used.slice(0,this.feedMore?12:3),l=e.received;return`${n}<div class="mo-h3"><b>${ic("drum","sm")} ใครใช้อะไรล่าสุด</b>${e.used.length>3?`<a data-feedmore>${this.feedMore?"ย่อ":"ดูเพิ่มเติม ›"}</a>`:""}</div>
       ${i.length?`<div class="mo-box h-feed">${i.map(o=>`<button class="h-r" data-mat="${o.id}">${this.who(o.by)}<span class="tx"><b>${esc(o.by)} ${this.shiftTag(o.by)}</b><span>ใช้ <em>${esc(o.name)}</em></span><small>${this.whenTxt(o)} · คงเหลือ ${fmtN(o.bal)} ${esc(o.unit)}</small></span><b class="q u">−${fmtN(o.qty)}<small>${esc(o.unit)}</small></b></button>`).join("")}</div>`:'<div class="mo-box mo-empty sm"><div><b>ยังไม่มีการใช้ 14 วันล่าสุด</b></div></div>'}
       ${l.length?`<button class="h-noti" data-rcvlist>${ic("inbox","sm")}<span>ของมาล่าสุด · <b>${esc(l[0].by)}</b> รับ ${esc(l[0].name)} <b class="g">+${fmtN(l[0].qty)} ${esc(l[0].unit)}</b> · ${this.whenTxt(l[0]).replace(/ \d+:\d+ น\.$/,"")}</span>${l.length>1?`<em>อีก ${Math.min(l.length-1,9)} ›</em>`:""}</button>`:""}`},rcvSheet(){const t=this._feed&&this._feed.received||[];Mobile.sheet(`<div class="mo-sh-h"><h2>ของมาส่งล่าสุด</h2><small>รับเข้า 14 วันล่าสุด · ${t.length} ครั้ง</small></div>
-      <div class="mo-box h-feed">${t.slice(0,20).map(e=>`<button class="h-r" data-mat="${e.id}">${this.who(e.by)}<span class="tx"><b>${esc(e.by)} ${this.shiftTag(e.by)}</b><span>รับ <em>${esc(e.name)}</em> เข้า</span><small>${this.whenTxt(e)} · คงเหลือ ${fmtN(e.bal)} ${esc(e.unit)}</small></span><b class="q g">+${fmtN(e.qty)}<small>${esc(e.unit)}</small></b></button>`).join("")}</div>`,(e,s)=>{e.addEventListener("click",async a=>{const n=a.target.closest("[data-mat]");if(n){if(s(),!this._stock)try{this._stock=await api("stock_list")}catch(i){return toastErr(i)}setTimeout(()=>this.matSheet(n.dataset.mat),300)}})})},mine(){const t=this.me();return this.shopOpen().filter(e=>!t||String(e.r.requester||"").toUpperCase()===t)},pHomeOp(){const t=this.d,e=this.need(),s=this.reqs(),a=this.waiting(),n=this.mine(),i=this.me(),l=a.filter(h=>h.status==="overdue"),o=a.filter(h=>h.status==="today"),r=pd(App.today).getDay(),d=t.today_saved_at?o.length?["delivery_truck",`วันนี้ของมา ${o.length} รายการ`]:r===1?["rocket","จันทร์นี้ลุยกัน!"]:r===5?["party_popper","ศุกร์แล้ว! เก็บงานให้ครบนะ"]:["cat_face","กรอก STOCK แล้ว เก่งมาก"]:["alarm_clock","วันนี้ยังไม่ได้กรอก STOCK"],c=t.today_saved_at?"happy":l.length?"surprised":"curious",u=this.catSay(a,e.length,l.length),m=(h,f,y,A,w)=>`<button class="mo-cat ${w||""}" ${h}><span>${ic(f)}${A?`<i>${A}</i>`:""}</span><b>${y}</b></button>`,b=e.filter(h=>this.sel.has(h.id)),v=typeof Shift<"u"?Shift.teamOn(App.today):"",p=v?"กะ "+Shift.label(v):"";return{html:`<div class="mo-banner top ${this.stCls()}">${this.bannerFx()}<div><span class="mo-bdate">${TH_WD[r]} ${fmtD(App.today)}</span><small>STOCK วันนี้</small><b>${(p||"วันนี้")+(t.today_saved_at?" เช็คของแล้ว":" ยังไม่เช็คของ")}</b>
+      <div class="mo-box h-feed">${t.slice(0,20).map(e=>`<button class="h-r" data-mat="${e.id}">${this.who(e.by)}<span class="tx"><b>${esc(e.by)} ${this.shiftTag(e.by)}</b><span>รับ <em>${esc(e.name)}</em> เข้า</span><small>${this.whenTxt(e)} · คงเหลือ ${fmtN(e.bal)} ${esc(e.unit)}</small></span><b class="q g">+${fmtN(e.qty)}<small>${esc(e.unit)}</small></b></button>`).join("")}</div>`,(e,s)=>{e.addEventListener("click",async a=>{const n=a.target.closest("[data-mat]");if(n){if(s(),!this._stock)try{this._stock=await api("stock_list")}catch(i){return toastErr(i)}setTimeout(()=>this.matSheet(n.dataset.mat),window.MS_SWAP||300)}})})},mine(){const t=this.me();return this.shopOpen().filter(e=>!t||String(e.r.requester||"").toUpperCase()===t)},pHomeOp(){const t=this.d,e=this.need(),s=this.reqs(),a=this.waiting(),n=this.mine(),i=this.me(),l=a.filter(h=>h.status==="overdue"),o=a.filter(h=>h.status==="today"),r=pd(App.today).getDay(),d=t.today_saved_at?o.length?["delivery_truck",`วันนี้ของมา ${o.length} รายการ`]:r===1?["rocket","จันทร์นี้ลุยกัน!"]:r===5?["party_popper","ศุกร์แล้ว! เก็บงานให้ครบนะ"]:["cat_face","กรอก STOCK แล้ว เก่งมาก"]:["alarm_clock","วันนี้ยังไม่ได้กรอก STOCK"],c=t.today_saved_at?"happy":l.length?"surprised":"curious",u=this.catSay(a,e.length,l.length),m=(h,f,y,A,w)=>`<button class="mo-cat ${w||""}" ${h}><span>${ic(f)}${A?`<i>${A}</i>`:""}</span><b>${y}</b></button>`,b=e.filter(h=>this.sel.has(h.id)),v=typeof Shift<"u"?Shift.teamOn(App.today):"",p=v?"กะ "+Shift.label(v):"";return{html:`<div class="mo-banner top ${this.stCls()}">${this.bannerFx()}<div><span class="mo-bdate">${TH_WD[r]} ${fmtD(App.today)}</span><small>STOCK วันนี้</small><b>${(p||"วันนี้")+(t.today_saved_at?" เช็คของแล้ว":" ยังไม่เช็คของ")}</b>
         <span>${t.today_saved_at?`โดย <b class="mo-by">${esc(t.today_ops||"—")}</b> · ${fmtTime(t.today_saved_at)} น.`:"ใช้อะไรลงได้เลย · กะหลักเช็คของอีกที"}</span>
         </div><span class="mo-cat-say">${u}</span><img class="mood-${c}" src="${MASCOT_ART[c]}" alt=""></div>
       <div class="mo-cats">${m("data-entry","entry","ลงของที่ใช้",0,"o")}${m('data-scroll="need"',"drum","ถึงจุดสั่ง",e.length,"r")}${m('data-scroll="mat"',"truck","กำลังมา",a.length,"b")}${m('data-tab="shop"',"bag","อุปกรณ์",n.length,"")}${m('data-tab="stock"',"stock","สต็อก",0,"g")}</div>
@@ -2326,7 +2326,7 @@ const SbMove = {
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const still = () => RM.matches;
   // the outgoing page costs one extra layout — only on phones with power to spare (≥6 cores or ≥4 GB); others get the incoming slide only
-  const strong = (navigator.hardwareConcurrency || 4) >= 6 || (navigator.deviceMemory || 0) >= 4;
+  const strong = window.MT_STRONG = (navigator.hardwareConcurrency || 4) >= 6 || (navigator.deviceMemory || 0) >= 4;
   const order = () => [...document.querySelectorAll('.mo-nav [data-tab]')].map(a => a.dataset.tab);
   const seen = new Set();            // tabs whose numbers already counted up this session
   const vals = new Map();            // last shown numbers, to roll only real changes
@@ -2344,7 +2344,7 @@ const SbMove = {
   /* ---------- one shared clock for the tab change (v3.79) ----------
      page + pill + icon + label all run on the same 340 ms clock from the tap. Tabs that fetch data render twice
      (loader → content): the second render picks the animations up at the elapsed time, so nothing restarts or jumps. */
-  const DUR = 340, EASE_PAGE = 'cubic-bezier(.22,1,.36,1)', EASE_PILL = 'cubic-bezier(.34,1.2,.64,1)';
+  const DUR = 280, EASE_PAGE = 'cubic-bezier(.22,1,.36,1)', EASE_PILL = 'cubic-bezier(.34,1.2,.64,1)';
   let TX = null;                       // {t0, tab, prev, dir, fromX}
   const scrollMem = {};
   const elapsed = () => TX && MOff.tab === TX.tab ? performance.now() - TX.t0 : Infinity;
@@ -2376,8 +2376,8 @@ const SbMove = {
       Object.assign(el.style, { top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', height: Math.max(0, innerHeight - r.top) + 'px' });
       document.body.append(el);
       // the old page is gone by ~55% of the clock → the two never sit on top of each other for long
-      el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(${-dir * 20}px,0,0) scale(.985)` }],
-        { duration: DUR * 0.55, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).onfinish = () => el.remove();
+      el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(${-dir * 12}px,0,0)` }],
+        { duration: DUR * .7, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => el.remove();
     }
     return out;
   };
@@ -2428,7 +2428,7 @@ const SbMove = {
     // ---- write
     pillDraw(nav, on, box, inTx ? e : Infinity, prevLink);
     if (inTx) {
-      const a = page.animate([{ opacity: 0, transform: `translate3d(${TX.dir * 20}px,0,0) scale(.985)` }, { opacity: 1, transform: 'none' }],
+      const a = page.animate([{ opacity: 0, transform: `translate3d(${TX.dir * 20}px,0,0)` }, { opacity: 1, transform: 'none' }],
         { duration: DUR, easing: EASE_PAGE, fill: 'backwards' });
       a.currentTime = e;
       if (!page.querySelector('.mb-loading')) restoreScroll(MOff.tab);
@@ -2467,11 +2467,11 @@ const SbMove = {
         { duration: DUR, easing: EASE_PILL }).currentTime = e;
     }
     const ic = on.querySelector('svg'), lb = on.querySelector('span');
-    if (ic) ic.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: .5 }, { transform: 'scale(1.08)' }], { duration: DUR, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
+    if (ic) ic.animate([{ transform: 'none' }, { transform: 'translateY(-2px) scale(1.12)', offset: .45 }, { transform: 'none' }], { duration: DUR, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
     if (lb) lb.animate([{ opacity: .55, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }], { duration: DUR, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
     if (prevLink && prevLink !== on) {
       const pi = prevLink.querySelector('svg'), pl = prevLink.querySelector('span');
-      if (pi) pi.animate([{ transform: 'scale(1.08)', opacity: 1 }, { transform: 'scale(1)', opacity: .6 }], { duration: DUR * .7, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
+      if (pi) pi.animate([{ opacity: 1 }, { opacity: .6 }], { duration: DUR * .7, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
       if (pl) pl.animate([{ opacity: 1 }, { opacity: .6 }], { duration: DUR * .7, easing: EASE_PAGE, fill: 'backwards' }).currentTime = e;
     }
   }
@@ -2525,17 +2525,17 @@ const SbMove = {
     const onHandle = e.target.closest('.grab, .mb-sheet-h, .mo-sh-h');
     if (!onHandle && sh.scrollTop > 0) return;
     if (!onHandle && e.target.closest('input, textarea, select, button, a, label')) return;
-    dr = { sh, y: e.touches[0].clientY, dy: 0, t: Date.now() };
+    dr = { sh, y: e.touches[0].clientY, dy: 0, ly: e.touches[0].clientY, lt: e.timeStamp, v: 0, sc: sh._scrim || (sh.previousElementSibling && sh.previousElementSibling.classList.contains('mb-scrim') ? sh.previousElementSibling : document.querySelector('.mb-scrim.in')) };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
-    if (!dr) return; dr.dy = Math.max(0, e.touches[0].clientY - dr.y);
-    if (dr.dy > 4) { dr.sh.style.transition = 'none'; dr.sh.style.transform = `translateY(${dr.dy}px)`; }
+    if (!dr) return; const cy = e.touches[0].clientY, dt = e.timeStamp - dr.lt; if (dt > 0) dr.v = .7 * (cy - dr.ly) / dt + .3 * dr.v; dr.ly = cy; dr.lt = e.timeStamp; dr.dy = Math.max(0, cy - dr.y);
+    if (dr.dy > 4) { dr.sh.style.transition = 'none'; dr.sh.style.transform = `translateY(${dr.dy}px)`; if (dr.sc) { dr.sc.style.transition = 'none'; dr.sc.style.opacity = Math.max(0, 1 - dr.dy / dr.sh.offsetHeight); } }
   }, { passive: true });
   document.addEventListener('touchend', () => {
-    if (!dr) return; const { sh, dy, t } = dr; dr = null;
-    sh.style.transition = ''; sh.style.transform = '';
-    const fast = dy > 40 && dy / Math.max(1, Date.now() - t) > 0.6;
-    if (dy > 110 || fast) { const s = sh.previousElementSibling; (s && s.classList.contains('mb-scrim') ? s : document.querySelector('.mb-scrim.in'))?.click(); }
+    if (!dr) return; const { sh, dy, v, sc } = dr; dr = null;
+    void sh.offsetHeight; sh.style.transition = ''; sh.style.transform = ''; if (sc) { sc.style.transition = ''; sc.style.opacity = ''; }
+    const fast = dy > 24 && v > .55;
+    if ((dy > Math.min(160, sh.offsetHeight * .35) && v > -.3) || fast) sc?.click();
   }, { passive: true });
 
   /* ---------- toasts: tag the kind so each one moves its own way ---------- */
@@ -2868,7 +2868,7 @@ const Flow = {
   fixBtn(M, t) { const me = M.me(), m = this.mine(t, me); if (!(m.u > 0 || m.r > 0)) return '';
     if (M.day.verified_at && !App.officer) return `<p class="fl-fixno">${ic('shield', 'sm')}Officer ยืนยันวันนี้แล้ว · ถ้าต้องแก้ตัวเลขเดิม แจ้ง Officer</p>`;
     return `<button class="fl-fix" data-flfix>${ic('edit')}<span><b>แก้ที่ฉันลงไว้</b><small>${m.u > 0 ? `ใช้ ${fmtN(m.u)}` : ''}${m.u > 0 && m.r > 0 ? ' · ' : ''}${m.r > 0 ? `รับ ${fmtN(m.r)}` : ''} ${esc(t.unit)}</small></span>${ic('chevR', 'sm')}</button>`; },
-  fixBind(M, t, o, close) { const b = o.querySelector('[data-flfix]'); if (b) b.onclick = () => { close(); setTimeout(() => this.fix(M, t), 260); }; },
+  fixBind(M, t, o, close) { const b = o.querySelector('[data-flfix]'); if (b) b.onclick = () => { close(); setTimeout(() => this.fix(M, t), window.MS_SWAP || 260); }; },
   fix(M, t) {
     const me = M.me(), m = this.mine(t, me), F = [['u', 'ใช้ไป', 'used'], ['r', 'รับสินค้า', 'received']].filter(f => m[f[0]] > 0);
     M.sheet(`<div class="mb-sheet-h">${bi('แก้ที่ฉันลงไว้', `${t.name} · ${fmtD(M.date)} · ${me}`)}</div>
@@ -2980,7 +2980,7 @@ const Chk = {
       s.classList.add('ck-sheet');
       s.addEventListener('click', async e => {
         const r = e.target.closest('[data-ckrow]');
-        if (r) { M.date = ds; M.day = d; M.entries = {}; d.rows.forEach(l => { if (hit(l)) M.entries[l.id] = { used: l.used, received: l.received }; }); M.missing = []; M._home = 1; document.body.classList.add('mb-homeadd'); close(); return setTimeout(() => M.editor(+r.dataset.ckrow), 300); }
+        if (r) { M.date = ds; M.day = d; M.entries = {}; d.rows.forEach(l => { if (hit(l)) M.entries[l.id] = { used: l.used, received: l.received }; }); M.missing = []; M._home = 1; document.body.classList.add('mb-homeadd'); close(); return setTimeout(() => M.editor(+r.dataset.ckrow), window.MS_SWAP || 300); }
         const y = e.target.closest('[data-ckyes]'); if (!y) return;
         if (!who && !App.officer) return toast('ยังไม่ได้ตั้งชื่อเจ้าของเครื่อง', '', 'warn');
         if (await this.save(ds, who || App.info.officer_name || 'OFFICER', y)) { close(); MOff.refresh(); }
@@ -3562,7 +3562,7 @@ const Owner = (() => {
   const L = M.load;
   M.load = function (...a) {
     if (!this._home) return L.apply(this, a);
-    homeOff(); document.querySelectorAll('.mb-sheet,.mb-scrim').forEach(x => x.remove());
+    homeOff(); document.querySelectorAll('.mb-sheet:not(.ms-out),.mb-scrim:not(.ms-out)').forEach(x => x.remove());
     App._dash = null; if (MOff.load) return MOff.load(true);
   };
   // the sheet was closed without saving → leave home mode
@@ -4136,76 +4136,362 @@ const Clay = (() => {
   return { on, sync };
 })();
 
-/* ===== patch 033-slide.js ===== */
-/* v4.05 · Operator phone (html.clay): every final "confirm" is a slide, and success zooms out of the slider like iOS.
-   The original button stays in the page (hidden) and is clicked when the thumb reaches the end, so validation, saving,
-   offline queue and error texts are exactly the same code as before. If the button comes back enabled, the thumb springs back. */
-(() => {
-  const H = document.documentElement, clay = () => H.classList.contains('clay'), RM = matchMedia('(prefers-reduced-motion: reduce)');
-  const SEL = '[data-ckyes],[data-ckdo],[data-rgo],[data-fago],.mb-sheet .mo-cta[data-go],.mb-sheet [data-now]';
-  // damped spring as a CSS linear() curve
-  const curve = (z, n = 40) => { const w = 9.2 / z * .72, d = w * Math.sqrt(1 - z * z), p = []; for (let i = 0; i <= n; i++) { const t = i / n; p.push((1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4)); } p[n] = 1; return `linear(${p.join(',')})`; };
+/* ===== patch 0325-motion.js ===== */
+/* v4.06 · one motion system for the Operator phone (html.clay)
+   MT                MotionTokens + spring curves + haptics · every other piece below reads its numbers from here
+   sheets            AnimatedBottomSheet: spring in, page behind steps back, sheet → sheet in the same container, height follows the content,
+                     system Back / edge swipe closes, keyboard offset · a sheet stays open while its slide is being saved (hold)
+   ErrorFeedback     red border + small shake + message + the cat asks "?"
+   numbers / lists   rolling quantity, + opens into − n +, rows glide instead of jumping, filter crossfade
+   toasts            one at a time, wait for the success card, swipe away
+   Only transform / opacity move. prefers-reduced-motion → short fades. Nothing here touches data. */
+const MT = (() => {
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const T = { instant: 90, button: 140, micro: 180, page: 280, sheet: 360, modal: 260, success: 520, exit: 240,
+    standard: 'cubic-bezier(.4,0,.2,1)', enter: 'cubic-bezier(.16,1,.3,1)', out: 'cubic-bezier(.4,0,1,1)', smooth: 'cubic-bezier(.22,1,.36,1)' };
   const okLinear = typeof CSS !== 'undefined' && CSS.supports('transition-timing-function', 'linear(0,1)');
-  const SPRING = okLinear ? curve(.78) : 'cubic-bezier(.32,.72,0,1)', IOS = 'cubic-bezier(.32,.72,0,1)';
-  let armed = null;      // {t, r}: a slide was just confirmed; the next success message becomes the zoom card
+  /** spring (stiffness, damping, mass 1) sampled over ms → CSS linear() · old browsers get the smooth curve */
+  const spring = (k = 320, c = 28, ms = 420, n = 36) => { if (!okLinear) return T.smooth; const w = Math.sqrt(k), z = Math.min(.999, c / (2 * w)), d = w * Math.sqrt(1 - z * z), p = [];
+    for (let i = 0; i <= n; i++) { const t = ms / 1000 * i / n; p.push((1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4)); } p[n] = 1; return `linear(${p.join(',')})`; };
+  const android = /Android/i.test(navigator.userAgent), low = (navigator.hardwareConcurrency || 4) < 4 || (navigator.deviceMemory || 4) < 3;
+  const o = { ...T, RM, android, low, spring, soft: spring(320, 28, 420), still: () => RM.matches, clay: () => document.documentElement.classList.contains('clay'),
+    /** play once; the element keeps its own style before and after */
+    play(el, kf, ms, ease = T.smooth, delay = 0, extra) { if (!el || !el.animate) return null; return el.animate(RM.matches ? [{ opacity: 0 }, { opacity: 1 }] : kf, { duration: RM.matches ? 120 : ms, easing: RM.matches ? 'linear' : ease, delay: RM.matches ? 0 : delay, fill: 'backwards', ...(RM.matches ? {} : extra) }); },
+    /** the phone's own setting decides if this is felt (iPhone browsers have no vibration) */
+    haptic(kind) { try { if (navigator.vibrate) navigator.vibrate({ light: 8, success: [12, 50, 18], warn: [22, 60, 22] }[kind] || 8); } catch (x) { } } };
+  const root = document.documentElement.style; root.setProperty('--ms-spring', o.soft); ['standard', 'enter', 'out', 'smooth'].forEach(k => root.setProperty('--ms-' + k, T[k]));
+  return o;
+})();
+const Sheets = (() => {
+  if (typeof Mobile === 'undefined' || typeof MOff === 'undefined') return { open: [], top: () => null };
+  const { clay, play, still } = MT, open = [], top = () => open[open.length - 1] || null, H = document.documentElement;
+  Object.defineProperty(window, 'MS_SWAP', { get: () => clay() ? 130 : 0 });
 
-  const label = b => { const s = b.querySelector('span .th') || b.querySelector('.th') || b.querySelector('span') || b, t = (s.textContent || '').replace(/\u2060/g, '').trim();
-    if (b.disabled) return t; if (b.matches('[data-ckyes]')) return t.replace('เช็คของแล้ว', 'เลื่อนเพื่อยืนยัน'); if (b.matches('[data-ckdo]')) return 'เลื่อนเพื่อยืนยันเช็คของ'; if (b.matches('[data-now]')) return 'เลื่อนเพื่อบันทึก'; return 'เลื่อนเพื่อ' + t; };
+  /* ---------- the page behind steps back (each part scales around the middle of the screen, so sticky / fixed parts stay put) ---------- */
+  const lv = {}; let bgT = 0;
+  const PARTS = '#root .mo-top,#root .mo-page,#root .mo-nav,#root .mo-cta-w';
+  const scale = () => Math.min(1, ...Object.values(lv));
+  function paint(anim) { if (still() || !window.MT_STRONG) return; const s = scale(); clearTimeout(bgT);
+    document.querySelectorAll(PARTS).forEach(e => { if (!e.style.transform && s < 1) { const r = e.getBoundingClientRect(); e.style.transformOrigin = `${innerWidth / 2 - r.left}px ${innerHeight / 2 - r.top}px`; }
+      e.style.transition = anim ? `transform ${MT.sheet}ms ${MT.smooth}` : 'none'; if (s < 1 || e.style.transform) e.style.transform = s < 1 ? `scale(${s})` : 'scale(1)'; });
+    if (s === 1) bgT = setTimeout(() => document.querySelectorAll(PARTS).forEach(e => { e.style.transform = e.style.transformOrigin = e.style.transition = ''; }), MT.sheet + 40); }
+  const bg = (k, v) => { if (v) lv[k] = v; else delete lv[k]; paint(true); };
+
+  /* ---------- open / close / swap ---------- */
+  let swapAt = 0, swapBack = null, held = null, dir = 1;
+  const kids = el => [...el.children].filter(c => !c.classList.contains('grab')).slice(0, 12);
+  document.addEventListener('click', e => { if (!clay()) return; const t = e.target.closest && e.target.closest('.mb-sheet [data-p],.mb-sheet [data-ckrow],.mb-sheet [data-flfix],.mb-sheet .h-feed [data-mat]'); if (!t) return; swapAt = Date.now(); swapBack = t.dataset.p ? () => Mobile.pick() : null; dir = 1; }, true);
+
+  const S0 = Mobile.sheet;
+  Mobile.sheet = function (html, cb) {
+    if (!clay()) return S0.apply(this, arguments);
+    const from = held, rec = { t: Date.now(), hold: false, want: false, closed: false, back: from ? swapBack : null }, close = () => shut(rec); held = null; swapBack = null; if (from) clearTimeout(from.timer);
+    rec.n = S0.call(this, html, el => { rec.el = el; rec.scrim = el.previousElementSibling; el._rec = rec; el._scrim = rec.scrim; open.push(rec); if (cb) cb(el, close); });
+    rec.scrim.onclick = close; const el = rec.el; el.classList.add('ms'); H.classList.add('ms-open'); rec.h = el.offsetHeight;
+    if (from) morph(rec, from); else {
+      if (!still()) { kids(el).forEach(c => play(c, [{ opacity: 0, transform: 'translate3d(0,12px,0)' }, { opacity: 1, transform: 'none' }], 220, MT.smooth, 50));
+        el.querySelectorAll('.mb-prow,.fa-r,.ck-l button').forEach((r, i) => { if (i < 6) play(r, [{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], 200, MT.smooth, 90 + i * 30); }); }
+      bg('sheet', .985); }
+    watch(rec); Back.push(); return close;
+  };
+  function shut(rec) {
+    if (rec.closed) return; if (rec.hold) { rec.want = true; return; }
+    rec.closed = true; const i = open.indexOf(rec); if (i >= 0) open.splice(i, 1);
+    if (Date.now() - swapAt < 150 && !held) {      // another sheet follows: keep the container, let the old content leave
+      swapAt = 0; const el = rec.el; el.style.pointerEvents = 'none'; rec.h = el.offsetHeight;
+      if (!still()) kids(el).forEach(c => c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(${-16 * dir}px,0,0)` }], { duration: 130, easing: MT.standard, fill: 'forwards' }));
+      held = rec; rec.timer = setTimeout(() => { if (held === rec) { held = null; gone(rec); } }, 900); return; }
+    gone(rec);
+  }
+  function gone(rec) { rec.el.classList.add('ms-out'); rec.scrim.classList.add('ms-out'); rec.el.querySelectorAll('.ms-peek').forEach(x => x.remove()); if (rec.peek) rec.peek.remove(); rec.n(); if (!open.length) { bg('sheet', 0); H.classList.remove('ms-open'); } Back.pop(); }
+  function morph(rec, old) {
+    const el = rec.el, h0 = old.h, h1 = rec.h, mx = Math.max(h0, h1), d = dir; dir = 1;
+    rec.scrim.style.transition = 'none'; rec.scrim.classList.add('in'); old.scrim.remove(); el.style.transition = 'none'; el.classList.add('in');
+    if (still()) { old.el.remove(); kids(el).forEach(c => play(c)); } else {
+      const pl = document.createElement('div'); pl.className = 'ms-plate'; pl.style.height = mx + 'px'; el.before(pl); old.el.remove(); el.classList.add('ms-clear'); const o = { duration: 300, easing: MT.smooth };
+      pl.animate([{ transform: `translate3d(0,${mx - h0}px,0)` }, { transform: `translate3d(0,${mx - h1}px,0)` }], { ...o, fill: 'both' }).onfinish = () => { pl.remove(); el.classList.remove('ms-clear'); };
+      el.animate([{ transform: `translate3d(0,${h1 - h0}px,0)` }, { transform: 'none' }], o);
+      kids(el).forEach(c => play(c, [{ opacity: 0, transform: `translate3d(${20 * d}px,0,0)` }, { opacity: 1, transform: 'none' }], 260, MT.smooth, 20)); }
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = rec.scrim.style.transition = ''; }));
+  }
+  /* height follows the content; errors are felt */
+  function watch(rec) { const el = rec.el;
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { rec.h = el.offsetHeight; }).observe(el);
+    new MutationObserver(L => { if (rec.closed) return; const d = el.offsetHeight - rec.h;
+      if (Math.abs(d) > 8 && Date.now() - rec.t > 420 && !still()) el.animate([{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 250, easing: MT.smooth }); rec.h = el.offsetHeight;
+      for (const m of L) { for (const a of m.addedNodes) if (a.nodeType === 1 && a.classList.contains('fl-neg')) { play(a, [{ opacity: 0, transform: 'translate3d(0,-8px,0)' }, { opacity: 1, transform: 'none' }], 250, MT.smooth); ErrorFeedback(rec, el.querySelector('.mb-num.u'), true); }
+        const t = m.target.nodeType === 1 ? m.target : m.target.parentElement, x = t && t.closest('.err-text'); if (x && x.textContent && !x._t) { x._t = 1; setTimeout(() => { x._t = 0; }, 0); play(x, [{ opacity: 0, transform: 'translate3d(0,-6px,0)' }, { opacity: 1, transform: 'none' }], 200); ErrorFeedback(rec, typeof Slide !== 'undefined' && Date.now() - (Slide.failAt || 0) < 700 ? el.querySelector('.sl') : badInput(el)); } } }).observe(el, { childList: true, subtree: true, characterData: true }); }
+  const badInput = el => { const L = [...el.querySelectorAll('.fl-rq label,.mb-num,.mo-stp,.fa-own input')], emp = L.find(x => { const i = x.matches('input') ? x : x.querySelector('input'); return i && !(+String(i.value).replace(/,/g, '') > 0); }); return el.contains(document.activeElement) && document.activeElement.closest('.fl-rq label,.mb-num,.mo-stp,input') || emp || L[0]; };
+  let fbAt = 0;
+  function ErrorFeedback(rec, box, quiet) { if (Date.now() - fbAt < 400) return; fbAt = Date.now(); MT.haptic('warn');
+    if (box) { box.classList.add('ms-bad'); const off = () => { box.classList.remove('ms-bad'); }; box.addEventListener('input', off, { once: true }); setTimeout(off, 6000);
+      if (!still()) box.animate([0, -4, 4, -3, 3, 0].map(x => ({ transform: `translate3d(${x}px,0,0)` })), { duration: 260, easing: 'linear' }); }
+    peek(rec); }
+  /* the cat looks over the edge of the sheet with a question mark */
+  function peek(rec) { if (!rec || !rec.el || rec.closed) return; if (rec.peek) rec.peek.remove(); const top = rec.el.getBoundingClientRect().top; if (top < 96) return;
+    const x = typeof XM !== 'undefined' && XM.on && XM.on() ? 'x' : '', p = document.createElement('div'); p.className = 'ms-peek'; p.setAttribute('aria-hidden', 'true'); p.style.top = (top - 118) + 'px';
+    p.innerHTML = `<img src="/assets/clay/ok/ask0${x}.webp" alt=""><img class="b" src="/assets/clay/ok/ask1${x}.webp" alt=""><b>?</b>`; rec.scrim.after(p); rec.peek = p;
+    const b = p.querySelector('.b'), q = p.querySelector('b');
+    if (still()) { b.style.opacity = 1; p.animate([{ opacity: 0 }, { opacity: 1 }], 120); } else { p.animate([{ transform: 'translate3d(0,96px,0)' }, { transform: 'none' }], { duration: 420, easing: MT.soft }); b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60, delay: 380, fill: 'both' });
+      q.animate([{ transform: 'scale(0) rotate(-20deg)' }, { transform: 'scale(1.18) rotate(6deg)', offset: .6 }, { transform: 'none' }], { duration: 380, delay: 300, easing: MT.smooth, fill: 'backwards' }); }
+    setTimeout(() => { if (!p.isConnected) return; p.animate(still() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'translate3d(0,100px,0)' }], { duration: 220, easing: MT.out, fill: 'forwards' }).onfinish = () => p.remove(); }, 1900); }
+
+  /* ---------- hold: while a slide is saving, "close" waits for the real answer ---------- */
+  const hold = el => { const s = el.closest('.mb-sheet'), r = s && s._rec; if (r && !r.closed) r.hold = true; return r || null; };
+  const release = (r, ok) => { if (!r || !r.hold) return; r.hold = false; const w = r.want; r.want = false; if (ok && w) shut(r); return w; };
+
+  /* ---------- system Back (Android button / gesture, iOS edge swipe): one entry in history while something is open ---------- */
+  const Back = { skip: 0, t: 0,
+    need: () => open.length || held || (clay() && !document.body.classList.contains('mo-on') && Mobile.backTo),
+    push() { clearTimeout(this.t); try { if (!(history.state && history.state.ms)) history.pushState({ ms: 1 }, ''); } catch (x) { } },
+    pop() { clearTimeout(this.t); this.t = setTimeout(() => { if (!this.need() && history.state && history.state.ms) { this.skip = Date.now(); history.back(); } }, 700); } };
+  addEventListener('popstate', () => { if (Date.now() - Back.skip < 1500) { Back.skip = 0; return; } if (!clay()) return; const r = top();
+    if (r) { if (r.hold) return Back.push(); const b = r.back; if (b) { swapAt = Date.now(); dir = -1; shut(r); setTimeout(b, 130); } else shut(r); if (document.body.classList.contains('mo-on')) return; return Back.push(); }
+    if (!document.body.classList.contains('mo-on') && Mobile.backTo) Mobile.backTo(); });
+
+  /* ---------- keyboard ---------- */
+  const vv = window.visualViewport; if (vv) { let k0 = 0; const f = () => { if (!clay()) return; const k = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)), n = k > 90 ? k : 0; if (n === k0) return; k0 = n; H.style.setProperty('--ms-kb', n + 'px'); if (n) setTimeout(() => { const a = document.activeElement; if (a && a.closest && a.closest('.mb-sheet')) a.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 260); }; vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
+
+  /* ---------- the "รายการวันนี้" screen slides in like a page ---------- */
+  let ent = 0; const slide = d => { if (still()) return; [...document.querySelectorAll('#root .mb > *')].forEach(c => { if (c.classList.contains('mb-bar') || getComputedStyle(c).position === 'fixed') play(c, [{ transform: 'translate3d(0,60px,0)', opacity: 0 }, { transform: 'none', opacity: 1 }], MT.page, MT.smooth); else play(c, [{ opacity: 0, transform: `translate3d(${20 * d}px,0,0)` }, { opacity: 1, transform: 'none' }], MT.page, MT.smooth); }); };
+  const E0 = MOff.entry; MOff.entry = function (...a) { if (clay()) { ent = 1; Back.push(); } return E0.apply(this, a); };
+  const D0 = Mobile.draw; Mobile.draw = function (...a) { const r = D0.apply(this, a); if (ent === 1 && clay() && document.querySelector('#root .mb')) { ent = 2; slide(1); } return r; };
+  let fkey = '', vkey = '';
+  const R0 = MOff.render; MOff.render = function (...a) { const r = R0.apply(this, a); if (!clay()) return r; paint(false);
+    const pg = document.querySelector('.mo-page'); if (ent && pg) { ent = 0; Back.pop(); if (!still()) play(pg, [{ opacity: 0, transform: 'translate3d(-20px,0,0)' }, { opacity: 1, transform: 'none' }], MT.page); }
+    const k = JSON.stringify([this.seg, this.q || '', this.day]); if (this.tab === vkey && k !== fkey && pg) pg.querySelectorAll('.mo-list,.mo-seg~.mo-box,.mo-seg~.mo-sup,.mo-seg~div').forEach(l => play(l, [{ opacity: .15 }, { opacity: 1 }], 200, MT.standard)); fkey = k; vkey = this.tab; return r; };
+
+  return { open, top, shut, hold, release, bg, peek, ErrorFeedback, Back };
+})();
+
+/* ---------- quantity: rolling number, + → − n +, rows glide ---------- */
+(() => {
+  const { clay, play, still } = MT; if (typeof Mobile === 'undefined') return;
+  function roll(inp, a, b) { if (!inp || still() || a === b) return; const up = (+String(b).replace(/,/g, '') || 0) >= (+String(a).replace(/,/g, '') || 0) ? 1 : -1, r = inp.getBoundingClientRect(), c = getComputedStyle(inp), w = inp.parentElement; if (!r.width) return;
+    w.querySelectorAll('.ms-roll').forEach(x => x.remove()); const p = w.getBoundingClientRect(), o = document.createElement('span'); o.className = 'ms-roll'; if (getComputedStyle(w).position === 'static') w.style.position = 'relative';
+    o.style.cssText = `left:${r.left - p.left - w.clientLeft}px;top:${r.top - p.top - w.clientTop}px;width:${r.width}px;height:${r.height}px;line-height:${r.height}px;font:${c.font};line-height:${r.height}px;text-align:${c.textAlign};padding:0 ${c.paddingRight} 0 ${c.paddingLeft};color:${c.color}`;
+    o.innerHTML = '<i></i><i></i>'; o.children[0].textContent = a; o.children[1].textContent = b; w.append(o); inp.classList.add('ms-hid'); const t = { duration: 170, easing: MT.smooth, fill: 'both' };
+    o.children[0].animate([{ transform: 'none', opacity: 1 }, { transform: `translate3d(0,${-70 * up}%,0)`, opacity: 0 }], t); o.children[1].animate([{ transform: `translate3d(0,${70 * up}%,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], t).onfinish = () => { o.remove(); inp.classList.remove('ms-hid'); }; }
+  document.addEventListener('click', e => { if (!clay()) return; const b = e.target.closest && e.target.closest('.mb-sheet [data-rs],.mb-sheet [data-st],.mb-sheet [data-fs],.mb-sheet [data-fo]'); if (!b) return; const s = b.closest('.mb-sheet'), id = b.closest('[data-fi]') && b.closest('[data-fi]').dataset.fi, find = () => id ? s.querySelector(`[data-fi="${id}"] input[data-fq]`) : (b.closest('.fl-rq,.mo-stp') || s).querySelector('input'), i0 = find(), v0 = i0 && i0.value;
+    const rows = id ? [...s.querySelectorAll('[data-fi]')].map(r => [r.dataset.fi, r.getBoundingClientRect().top]) : [];
+    const ic0 = b.querySelector('svg'); if (ic0 && !still()) ic0.animate([{ transform: 'scale(.72)' }, { transform: 'none' }], { duration: 180, easing: MT.soft });
+    requestAnimationFrame(() => { const i1 = find(); if (i1 && v0 !== null && v0 !== undefined) roll(i1, v0, i1.value); if (!id || still()) return; const row = s.querySelector(`[data-fi="${id}"]`);
+      if (row && !i0 && i1) { const st = row.querySelector('.mo-stp'); if (st) st.animate([{ clipPath: 'inset(0 0 0 66% round 16px)', opacity: .5 }, { clipPath: 'inset(-8px -8px -14px -8px round 16px)', opacity: 1 }], { duration: 220, easing: MT.smooth }); const op = row.querySelector('.fa-op'); if (op) play(op, [{ opacity: 0, transform: 'translate3d(0,-6px,0)' }, { opacity: 1, transform: 'none' }], 200, MT.smooth, 60); }
+      if (row && i0 && !i1) { const add = row.querySelector('.fa-add'); if (add) play(add, [{ transform: 'scale(.7)', opacity: .4 }, { transform: 'none', opacity: 1 }], 200, MT.soft); }
+      rows.forEach(([k, y]) => { const r = s.querySelector(`[data-fi="${k}"]`); if (!r) return; const d = y - r.getBoundingClientRect().top; if (Math.abs(d) > 2 && Math.abs(d) < 200) r.animate([{ transform: `translate3d(0,${d}px,0)` }, { transform: 'none' }], { duration: 220, easing: MT.smooth }); }); }); }, true);
+  document.addEventListener('click', e => { const f = clay() && e.target.closest && e.target.closest('.fa-cats button'); if (f) requestAnimationFrame(() => play(f.closest('.mb-sheet').querySelector('.fa-list'), [{ opacity: .1 }, { opacity: 1 }], 200, MT.standard)); });
+  // Android: a light ripple on rows
+  if (MT.android) document.addEventListener('pointerdown', e => { if (!clay() || still()) return; const r = e.target.closest && e.target.closest('.mb-prow,.ck-l button,button.mo-li,.mo-list.menu .mo-li'); if (!r) return; const b = r.getBoundingClientRect(), i = document.createElement('i'); i.className = 'ms-rip'; i.style.cssText = `left:${e.clientX - b.left}px;top:${e.clientY - b.top}px`; if (getComputedStyle(r).position === 'static') r.style.position = 'relative'; r.style.overflow = 'hidden'; r.append(i); i.animate([{ transform: 'scale(0)', opacity: .16 }, { transform: 'scale(1)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => i.remove(); }, { passive: true });
+})();
+
+/* ---------- AnimatedToast ---------- */
+const Toasts = (() => {
+  if (typeof toast !== 'function') return {}; const Q = [], base = toast; let cur = null, tm = 0, mine = 0;
+  const busy = () => !!document.querySelector('.zp');
+  function pump() { if (cur || !Q.length || busy()) return; if (!Array.isArray(Q[0]) && document.documentElement.classList.contains('ms-open')) { clearTimeout(tm); tm = setTimeout(pump, 1500); return; } const it = Q.shift(), [t, e, s] = Array.isArray(it) ? it : ['', '', 'info']; mine = 1; if (Array.isArray(it)) base(t, e, s); else { it.classList.remove('out'); document.querySelector('#toasts').append(it); } const L = document.querySelectorAll('.toast'), el = L[L.length - 1]; if (el) el.classList.add('ms-t'); Promise.resolve().then(() => { mine = 0; }); if (!el) return; cur = el; el.classList.add('ms-t'); el.setAttribute('role', s === 'err' || s === 'warn' ? 'alert' : 'status');
+    MT.play(el, [{ opacity: 0, transform: 'translate3d(0,20px,0) scale(.97)' }, { opacity: 1, transform: 'none' }], 250, MT.enter); tm = setTimeout(() => bye(el), s === 'err' ? 4600 : s === 'warn' ? 3600 : 2800); swipe(el); }
+  function bye(el, x = 0, y = 14) { clearTimeout(tm); if (cur !== el) return; cur = null; el.style.pointerEvents = 'none'; el.animate(MT.still() ? [{ opacity: 1 }, { opacity: 0 }] : [{}, { opacity: 0, transform: `translate3d(${x}px,${y}px,0)` }], { duration: 200, easing: MT.out, fill: 'forwards' }).onfinish = () => { el.remove(); setTimeout(pump, 80); }; }
+  function swipe(el) { let x0 = null, y0 = 0; el.style.touchAction = 'none'; el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; try { el.setPointerCapture(e.pointerId); } catch (z) { } });
+    el.addEventListener('pointermove', e => { if (x0 !== null) el.style.transform = `translate3d(${e.clientX - x0}px,${Math.max(-6, e.clientY - y0)}px,0)`; });
+    const up = e => { if (x0 === null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 60 || dy > 28) bye(el, Math.abs(dx) > 60 ? Math.sign(dx) * innerWidth : 0, dy > 28 ? 60 : 0); else { el.style.transition = 'transform .2s ' + MT.smooth; el.style.transform = ''; } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); }
+  toast = function (t, e = '', s = 'ok') { if (!MT.clay()) return base.apply(this, arguments); if (Q.some(x => x[0] === t && x[1] === e)) return; if (s === 'err') Q.unshift([t, e, s]); else Q.push([t, e, s]); if (Q.length > 5) Q.pop(); pump(); };
+  // news from other machines puts its own cards in the tray: same queue, and what I just did myself is not news
+  const tray = document.querySelector('#toasts'); if (tray) new MutationObserver(L => { if (!MT.clay()) return; for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('toast') && !n.classList.contains('ms-t')) { n.remove(); const me = Flow.me(), b = n.querySelector('b'); if (me && b && b.textContent.replace(/\u2060/g, '').trim().startsWith(me + ' ')) continue; if (Q.length < 4) Q.push(n); } pump(); }).observe(tray, { childList: true });
+  return { pump };
+})();
+
+/* ===== patch 033-slide.js ===== */
+/* v4.06 · SlideToConfirm (html.clay) — every final button on the Operator phone
+   The original button stays in the page (hidden) and is clicked when the slide is complete, so checks, saving, offline queue and texts are the same code.
+   states: idle → drag (1:1 with the finger) → ≥ 90 % release → saving (waits for the real answer, locked) → success card, or back to the start with everything typed still there.
+   Not able to drag: Enter / Space, a screen reader's tap, or hold the thumb for 1.5 s. */
+const Slide = (() => {
+  const { clay, still } = MT, SEL = '[data-ckyes],[data-ckdo],[data-rgo],[data-fago],.mb-sheet .mo-cta[data-go],.mb-sheet [data-now]', BACK = MT.spring(320, 28, 340);
+  const S = { armed: null, cur: null };
+  const txt = b => { const s = b.querySelector('span .th') || b.querySelector('.th') || b.querySelector('span') || b; return (s.textContent || '').replace(/\u2060/g, '').trim(); };
+  const label = b => { const t = txt(b); if (b.disabled) return t; if (b.matches('[data-ckyes]')) return t.replace('เช็คของแล้ว', 'เลื่อนเพื่อยืนยัน'); if (b.matches('[data-ckdo]')) return 'เลื่อนเพื่อยืนยันเช็คของ'; if (b.matches('[data-now]')) return 'เลื่อนเพื่อบันทึก'; return 'เลื่อนเพื่อ' + t; };
+  const kind = b => b.matches('[data-ckyes],[data-ckdo]') ? 'check' : b.matches('[data-rgo]') ? 'receive' : b.matches('[data-now]') ? 'use' : b.matches('[data-fago]') ? 'request' : 'order';
 
   function make(b) {
     const e = document.createElement('div'); b._sl = e; e.className = 'sl'; e.tabIndex = 0; e.setAttribute('role', 'button');
-    e.innerHTML = `<i class="sl-f"></i><span class="sl-t"></span><i class="sl-k"><svg viewBox="0 0 24 24" class="a"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg><svg viewBox="0 0 24 24" class="c"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg></i>`;
+    e.innerHTML = `<i class="sl-f"></i><span class="sl-t"></span><span class="sl-p" aria-live="polite">กำลังบันทึก...</span><i class="sl-k"><svg viewBox="0 0 24 24" class="a"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg><svg viewBox="0 0 24 24" class="c"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg><i class="sp"></i></i>`;
     b.classList.add('sl-src'); b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1; b.after(e);
-    const T = e.querySelector('.sl-t'), K = e.querySelector('.sl-k'), F = e.querySelector('.sl-f'); let x = 0, id = null, sx = 0, lx = 0, lt = 0, v = 0, busy = false;
-    const max = () => e.clientWidth - K.offsetWidth - 10;
-    const put = n => { x = n; const p = max() > 0 ? n / max() : 0; K.style.transform = `translate3d(${n}px,0,0)`; F.style.transform = `translate3d(${n - e.clientWidth + K.offsetWidth + 10}px,0,0)`; T.style.opacity = Math.max(0, 1 - p * 1.7); };
-    const sync = () => { const t = label(b); if (T.textContent !== t) T.textContent = t; e.setAttribute('aria-label', t); e.classList.toggle('dis', b.disabled && !busy); e.setAttribute('aria-disabled', b.disabled);
-      if (busy && !b.disabled) back(); };
-    const back = () => { busy = false; e.classList.remove('done', 'drag'); put(0); e.classList.toggle('dis', b.disabled); };
-    const fire = () => { if (busy || b.disabled) return; busy = true; e.classList.remove('drag'); e.classList.add('done'); put(max()); try { navigator.vibrate && navigator.vibrate(14); } catch (z) { }
-      const r = K.getBoundingClientRect(); armed = { t: Date.now(), r: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
-      setTimeout(() => { if (!b.isConnected) return; b.click();
-        setTimeout(() => { if (busy && b.isConnected && !b.disabled && (!b.closest('.mb-sheet') || b.closest('.mb-sheet.in'))) back(); }, 90); }, RM.matches ? 0 : 170); };
-    const hint = () => { if (RM.matches || busy || b.disabled) return; K.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(34px,0,0)', offset: .38, easing: 'ease-in' }, { transform: 'translate3d(0,0,0)' }], { duration: 620, easing: 'ease-out' }); };
-    e.addEventListener('pointerdown', p => { p.stopPropagation(); if (busy || b.disabled || id !== null || p.clientX - e.getBoundingClientRect().left > e.clientWidth * .5) return; id = p.pointerId; sx = lx = p.clientX; lt = p.timeStamp; v = 0; try { e.setPointerCapture(id); } catch (z) { } e.classList.add('drag'); if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur(); });
-    e.addEventListener('pointermove', p => { if (p.pointerId !== id) return; const dt = p.timeStamp - lt; if (dt > 0) v = .7 * (p.clientX - lx) / dt + .3 * v; lx = p.clientX; lt = p.timeStamp; put(Math.max(0, Math.min(max(), p.clientX - sx))); });
-    const up = p => { if (p.pointerId !== id) return; id = null; const f = x / max(), go = p.type === 'pointerup' && (f > .86 || (f > .5 && v > .6)); e.classList.remove('drag'); if (go) return fire(); const tap = x < 6; put(0); if (tap && p.type === 'pointerup') hint(); };
+    const q = s => e.querySelector(s), Tx = q('.sl-t'), K = q('.sl-k'), F = q('.sl-f'), A = q('.a'), C = q('.c'); let x = 0, id = null, sx = 0, base = 0, moved = 0, busy = false, holdT = 0, W = 0;
+    const max = () => (W = e.clientWidth) - K.offsetWidth - 10;
+    let mx = 0;
+    const put = n => { x = n; const p = mx > 0 ? n / mx : 0; K.style.transform = `translate3d(${n}px,0,0)`; F.style.transform = `translate3d(${n - W + 64}px,0,0)`;
+      Tx.style.opacity = p < .4 ? 1 - p * 1.25 : p < .65 ? .5 - (p - .4) * 2 : 0; const c = Math.max(0, Math.min(1, (p - .7) / .22)); A.style.opacity = 1 - c; C.style.opacity = c; C.style.transform = `scale(${.6 + .4 * c})`; };
+    const sync = () => { const t = label(b); if (!busy && Tx.textContent !== t) Tx.textContent = t; e.setAttribute('aria-label', busy ? 'กำลังบันทึก' : t); e.classList.toggle('dis', b.disabled && !busy); e.setAttribute('aria-disabled', b.disabled); if (busy && !b.disabled) back(); };
+    const back = () => { busy = false; if (S.cur && S.cur.b === b) S.cur = null; e.classList.remove('done', 'drag', 'load', 'hold'); mx = max(); put(0); sync(); };
+    e._back = back;
+    const fire = by => { if (busy || b.disabled) return; busy = true; mx = max(); e.classList.remove('drag', 'hold', 'ms-bad'); e.classList.add('done'); put(mx);
+      const run = S.cur = { b, e, t: Date.now(), by, kind: kind(b), rec: Sheets.hold(e), ctx: {} }; try { run.ctx = Success.context(run.kind, b); } catch (z) { }
+      const old = run.rec && run.rec.el.querySelector('.err-text'); if (old) old.textContent = ''; S.armed = run; setTimeout(() => { if (!b.isConnected) return; b.click();
+        setTimeout(() => { if (!busy || S.cur !== run) return; if (run.api || b.disabled) { e.classList.add('load'); return; } Sheets.release(run.rec, false); S.armed = null; if (b.isConnected) back(); }, 110); }, still() ? 0 : 130); };
+    const nudge = () => { if (still() || busy) return; K.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(32px,0,0)', offset: .38, easing: 'ease-in' }, { transform: 'translate3d(0,0,0)' }], { duration: 560, easing: 'ease-out' }); };
+    e.addEventListener('pointerdown', p => { p.stopPropagation(); if (busy || id !== null) return;
+      if (b.disabled) { e.classList.add('ms-bad'); setTimeout(() => e.classList.remove('ms-bad'), 900); return Sheets.ErrorFeedback(Sheets.top(), e); }
+      if (p.clientX - e.getBoundingClientRect().left > e.clientWidth * .5) return; mx = max(); const m = new DOMMatrix(getComputedStyle(K).transform); base = Math.max(0, Math.min(mx, m.m41 || 0)); id = p.pointerId; sx = p.clientX; moved = 0; try { e.setPointerCapture(id); } catch (z) { }
+      e.classList.add('drag', 'touched'); put(base); MT.haptic('light'); const a = document.activeElement; if (a && a.tagName === 'INPUT') a.blur();
+      holdT = setTimeout(() => { if (id !== null && moved < 6) { id = null; fire('hold'); } }, 1500); e.classList.add('hold'); });
+    e.addEventListener('pointermove', p => { if (p.pointerId !== id) return; const d = p.clientX - sx; moved = Math.max(moved, Math.abs(d)); if (moved >= 6) { clearTimeout(holdT); e.classList.remove('hold'); } put(Math.max(0, Math.min(mx, base + d))); });
+    const up = p => { if (p.pointerId !== id) return; id = null; clearTimeout(holdT); e.classList.remove('drag', 'hold'); if (p.type === 'pointerup' && x >= mx * .9) return fire('slide'); put(0); if (moved < 6 && p.type === 'pointerup') nudge(); };
     e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
     ['touchstart', 'touchmove'].forEach(k => e.addEventListener(k, z => z.stopPropagation(), { passive: true }));
-    e.addEventListener('click', z => { z.stopPropagation(); if (z.detail === 0) fire(); });      // screen reader activation
-    e.addEventListener('keydown', z => { if (z.key === 'Enter' || z.key === ' ') { z.preventDefault(); fire(); } });
+    e.addEventListener('click', z => { z.stopPropagation(); if (z.detail === 0) fire('a11y'); });
+    e.addEventListener('contextmenu', z => z.preventDefault());
+    e.addEventListener('keydown', z => { if (z.key === 'Enter' || z.key === ' ') { z.preventDefault(); fire('a11y'); } });
     new MutationObserver(sync).observe(b, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true });
-    sync(); requestAnimationFrame(() => put(0));
+    sync(); mx = max(); put(0); requestAnimationFrame(() => { if (!busy && id === null) { mx = max(); put(0); } });
   }
   const scan = () => { if (clay()) document.querySelectorAll(SEL).forEach(b => { if (!b._sl) make(b); }); };
-  let q = 0; new MutationObserver(() => { if (q) return; q = 1; requestAnimationFrame(() => { q = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
+  let q = 0; new MutationObserver(() => { if (q) return; q = 1; queueMicrotask(() => { q = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
 
-  /* ---------- the success card ---------- */
-  const Pop = { el: null, at: 0, last: null,
-    show(title, sub, note) {
-      this.kill(); const e = document.createElement('div'), A = armed && Date.now() - armed.t < 15000 ? armed.r : null; armed = null;
-      e.className = 'zp'; e.innerHTML = `<div class="zp-bg"></div><div class="zp-c" role="status"><span class="zp-ok"><svg viewBox="0 0 52 52"><path d="M14.5 27l8 8 15.5-17"/></svg></span><b></b><span class="zp-s">${sub || ''}</span><small class="zp-n">${note || ''}</small></div>`;
-      e.querySelector('b').textContent = title; document.body.appendChild(e); this.el = e; this.at = Date.now();
-      const c = e.querySelector('.zp-c'), r = c.getBoundingClientRect(), dx = A ? A.x - (r.left + r.width / 2) : 0, dy = A ? A.y - (r.top + r.height / 2) : 0;
-      if (RM.matches) c.animate([{ opacity: 0 }, { opacity: 1 }], 150);
-      else { c.animate([{ transform: `translate3d(${dx}px,${dy}px,0) scale(${A ? .18 : .7})` }, { transform: 'none' }], { duration: 620, easing: SPRING });
-        c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' });
-        e.querySelector('.zp-ok').animate([{ transform: 'scale(.4)' }, { transform: 'none' }], { duration: 560, delay: 90, easing: SPRING, fill: 'backwards' }); }
-      e.querySelector('.zp-bg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
-      e.onclick = () => this.close(e); this.timer = setTimeout(() => this.close(e), 2600);
-    },
-    note(t) { const e = this.el; if (!e) return; e.querySelector('.zp-n').textContent = t; clearTimeout(this.timer); this.timer = setTimeout(() => this.close(e), 2600); },
-    close(e) { if (!e || e._x) return; e._x = 1; if (this.el === e) this.el = null; e.style.pointerEvents = 'none'; const o = { duration: 240, easing: IOS, fill: 'forwards' };
-      e.querySelector('.zp-c').animate(RM.matches ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: 'scale(.86)', opacity: 0 }], o); e.querySelector('.zp-bg').animate([{ opacity: 1 }, { opacity: 0 }], o); setTimeout(() => e.remove(), 250); },
-    kill() { clearTimeout(this.timer); document.querySelectorAll('.zp').forEach(x => x.remove()); this.el = null; } };
-
-  // the success message that follows a slide → card; warnings and errors stay as they were
-  const T0 = toast;
-  toast = function (t, e = '', s = 'ok') { if (clay() && s === 'ok' && armed && Date.now() - armed.t < 15000) return Pop.show(t, e); if (s === 'err' || s === 'warn') armed = null; return T0.apply(this, arguments); };
-  if (typeof Chk !== 'undefined') { const D = Chk.done; Chk.done = function (ds, who) { if (!clay()) return D.apply(this, arguments); const t = Flow.team(who);
-    Pop.show('เช็คของแล้ว', `<nobr>${t ? `กะ ${t} · ` : ''}${esc(who)}</nobr> · <nobr>${new Date().toTimeString().slice(0, 5)} น.</nobr>`, 'ใช้ทีหลังยังลงเพิ่มได้'); }; }
-  // a completed order also reports "sent to Officer": one card, not two
-  if (typeof DlvPop !== 'undefined') { const S = DlvPop.show; DlvPop.show = function (n, sub) { if (!clay() || App.officer) return S.apply(this, arguments);
-    if (Pop.el) return Pop.note('แจ้ง Officer แล้ว'); if (Date.now() - Pop.at < 9000) return; Pop.show('รับของแล้ว', esc(n).replace(/\n/g, '<br>'), sub || 'กำลังส่งให้ Officer รับทราบ'); }; }
+  // the write that belongs to the slide: its real result decides what happens next
+  const A0 = api;
+  api = async function (t, ...a) {
+    const run = S.cur; if (!run || run.api || API_READS.has(t) || !clay()) return A0.call(this, t, ...a);
+    run.api = t;
+    try { const r = await A0.call(this, t, ...a); run.ok = 1; S.cur = null; Sheets.release(run.rec, true); return r; }
+    catch (x) { S.failAt = Date.now(); S.cur = null; S.armed = null; const queued = x && x.network && run.kind === 'use', w = Sheets.release(run.rec, queued);
+      if (!queued && run.b.isConnected) setTimeout(() => { run.b.disabled = false; run.e._back(); const m = w && run.rec && run.rec.el.querySelector('.err-text'); if (m) m.textContent = `${x.message || 'บันทึกไม่สำเร็จ'} · ข้อมูลยังอยู่ ลองใหม่ได้`; else Sheets.ErrorFeedback(run.rec, run.e); }, 0);
+      throw x; }
+  };
+  return S;
 })();
+
+/* ===== patch 034-success.js ===== */
+/* v4.06 · PremiumSuccessModal (html.clay): one success card for every confirmed job
+     Success.show({ type, title, description, quantity, unit, remainingStock, illustration, animationMode, autoDismiss, onDismiss, reducedMotion })
+     type  receive  box opens, the goods drop in      · cat lifts a carton onto the shelf
+           use      drum, level goes down             · cat writes on the clipboard
+           check    clipboard ticks line by line      · cat gives a thumbs-up · nothing left to check for this shift → jumps for joy
+           request  supplies drop in, a paper plane   · cat waves it off      (order = same scene)
+     mode  full (~2.6 s) · quick (~1.4 s, for one more "use" within 90 s) · static (reduced motion)
+   It is only ever called after the server has answered. Pictures are pre-rendered, loaded once while the phone is idle. */
+const Success = (() => {
+  if (typeof Mobile === 'undefined' || typeof MOff === 'undefined') return { show() { }, context: () => ({}) };
+  const D = '/assets/clay/ok/', { clay, smooth, enter, standard } = MT, H = document.documentElement, SP = MT.spring(320, 24, 480);
+  const xm = () => typeof XM !== 'undefined' && XM.on && XM.on() ? 'x' : '';
+  const CAT = { receive: ['carry0', 'carry1', 'carry2'], use: ['write0', 'write1', 'write2'], check: ['thumb0', 'thumb1', 'leap0', 'leap1', 'leap2'], request: ['send0', 'send1', 'send2'], order: ['send0', 'send1', 'send2'] };
+  const OBJ = { receive: ['rbox_c', 'rbox_b1', 'rbox_f1', 'rbox_b2', 'rbox_f2'], use: ['udrum', 'cclip0', 'cclip3'], check: ['cclip0', 'cclip1', 'cclip2', 'cclip3', 'cpen'], request: ['qbox_b2', 'qbox_f2', 'qpen', 'qglove', 'qplane'], order: ['qbox_b2', 'qbox_f2', 'qplane'] };
+  const ITEM = { drum: 'i_drum', pdrum: 'i_drum', pail: 'i_drum', ibc: 'i_drum', filter: 'i_roll', roll: 'i_roll', bag: 'i_sack', sack: 'i_sack', box: 'i_box' };
+  const itemOf = m => { const a = String(m && m.art || '').split('-')[0], u = String(m && m.unit || ''); return ITEM[a] || (/ม้วน/.test(u) ? 'i_roll' : /ถุง|กระสอบ/.test(u) ? 'i_sack' : /กล่อง|ลัง/.test(u) ? 'i_box' : /L|ลิตร|ถัง|kg/i.test(u) ? 'i_drum' : 'i_box'); };
+  const keep = []; let loaded = '';
+  function preload() { const x = xm(); if (!clay() || loaded === 'y' + x) return; loaded = 'y' + x; const L = [...new Set([...Object.values(OBJ).flat(), 'i_drum', 'i_roll', 'i_sack', 'i_box', ...Object.values(CAT).flat().map(f => f + x), 'ask0' + x, 'ask1' + x])]; keep.length = 0; L.forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = D + n + '.webp'; keep.push(i); }); }
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 1200));
+
+  /* ---------- what was confirmed (read from the sheet at the moment of the slide) ---------- */
+  const N = s => +String(s || '').replace(/[^\d.\-]/g, '') || 0;
+  function context(kind, b) { const s = b.closest('.mb-sheet'), $1 = q => s && s.querySelector(q);
+    if (kind === 'receive') { const id = ($1('.mo-sh-h small') || {}).textContent || '', o = (MOff.d && MOff.d.open_orders || []).find(x => id.includes(x.id)); return { type: 'receive', name: o ? o.material.name : '', quantity: N($1('#fl-q').value), unit: o ? o.material.unit : '', material: o && o.material }; }
+    if (kind === 'use') { const nm = (($1('.mb-sheet-h .th') || $1('.mb-sheet-h') || {}).textContent || '').replace(/\u2060/g, '').trim(), m = Mobile.day && Mobile.day.rows.find(r => nm.startsWith(r.name)), u = N(($1('#ed-u') || {}).value), r = N(($1('#ed-r') || {}).value), l = m && [...(MOff.d.levels || [])].find(x => x.id === m.id), z = $1('#ed-a b');
+      return { type: r > 0 && !(u > 0) ? 'receive' : 'use', name: nm, quantity: u > 0 ? u : r, unit: m ? m.unit : '', material: m, before: m ? +(m.after ?? m.before) : null, remainingStock: z ? N(z.textContent) : null, full: l ? (+l.reorder_point || 0) + (+l.order_qty || 0) : 0 }; }
+    if (kind === 'check') { const n = N((b.querySelector('span') || {}).textContent), rows = Mobile.day && Mobile.day.rows; return { type: 'check', quantity: n || (rows ? rows.filter(r => r.status === 'active').length : 0) }; }
+    const L = s ? (kind === 'request' ? [...s.querySelectorAll('.fa-r.on b')] : [...s.querySelectorAll('.mo-li .t b')]).map(x => x.textContent.replace(/\u2060/g, '')) : []; return { type: kind, names: L, quantity: N((b.querySelector('span') || {}).textContent) || L.length }; }
+
+  /* ---------- the picture ---------- */
+  const TITLE = { receive: 'รับเข้าแล้ว!', use: 'บันทึกแล้ว!', check: 'เช็คของครบแล้ว!', request: 'ส่งคำขอแล้ว!', order: 'ส่งคำขอแล้ว!' };
+  const im = (n, c, st) => `<img class="${c}" src="${D}${n}.webp" alt="" ${st ? `style="${st}"` : ''} draggable="false">`;
+  const BADGE = '<div class="zb"><i class="r1"></i><i class="r2"></i><span><svg viewBox="0 0 52 52"><path d="M14.5 27l8 8 15.5-17"/></svg></span></div>';
+  const STAR = 'M0,-10 C1.6,-2.6 2.6,-1.6 10,0 C2.6,1.6 1.6,2.6 0,10 C-1.6,2.6 -2.6,1.6 -10,0 C-2.6,-1.6 -1.6,-2.6 0,-10Z';
+  function scene(p) { const x = xm(), t = p.type, cat = CAT[t].map((f, i) => `<img data-c="${f}" class="${i ? '' : 'on'}" src="${D}${f}${x}.webp" alt="" draggable="false">`).join('');
+    let o = '';
+    if (t === 'receive') o = im('rbox_c', 'l c on') + im('rbox_b1', 'l b1') + im('rbox_b2', 'l b2') + im(p.illustration || itemOf(p.material), 'it') + im('rbox_f1', 'l f1') + im('rbox_f2', 'l f2');
+    if (t === 'use') o = im('udrum', 'l') + '<i class="lv"><i></i></i>' + `<div class="cp">${im('cclip0', 'l')}${im('cclip3', 'l k')}</div>`;
+    if (t === 'check') o = [0, 1, 2, 3].map(i => im('cclip' + i, 'l t' + i + (i ? '' : ' on'))).join('') + im('cpen', 'pn');
+    if (t === 'request' || t === 'order') o = im('qbox_b2', 'l') + (t === 'request' ? im('qpen', 'it a') + im('qglove', 'it b') : im(itemOf(p.material), 'it a')) + im('qbox_f2', 'l');
+    const fl = t === 'receive' || t === 'use' ? `<b class="fn num">${t === 'use' ? '−' : '+'}${fmtN(p.quantity)}</b>` : '';
+    return `<div class="zg" data-t="${t}" aria-hidden="true"><i class="gl"></i><i class="bs"></i><i class="sh"></i><div class="fy"><div class="ct">${cat}</div><div class="zo">${o}</div>${t === 'request' || t === 'order' ? `<svg class="tr" viewBox="0 0 270 170"><path d="M196,70 C214,44 232,30 262,18" pathLength="100"/></svg>${im('qplane', 'pl')}` : ''}${fl}${BADGE}</div><svg class="sp" viewBox="0 0 270 170"></svg></div>`; }
+  const COL = ['#B8E600', '#22C55E', '#FFD166', '#B8A7FF', '#78CFFF', '#FFFFFF'];
+  function burst(g, n, t0) { const s = g.querySelector('.sp'); if (!s || !n) return; const cx = 186, cy = 82; let h = '';
+    for (let i = 0; i < n; i++) { const c = COL[i % 6], k = i % 5; h += `<g><g>${k === 0 || k === 3 ? `<path d="${STAR}" fill="${c}" transform="scale(${(.75 + Math.random() * .6).toFixed(2)})"/>` : k === 1 ? `<circle r="${3.5 + Math.random() * 2}" fill="${c}"/>` : k === 2 ? `<rect x="-3.5" y="-3.5" width="7" height="7" rx="2" fill="${c}"/>` : `<rect x="-6" y="-1.5" width="12" height="3" rx="1.5" fill="${c}"/>`}</g></g>`; }
+    s.innerHTML = h; [...s.children].forEach((e, i) => { const a = Math.PI * (1.02 + (i + .2 + Math.random() * .6) / n * .96), d = 45 + Math.random() * 55, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * .85, r = 90 + Math.random() * 90, ms = 500 + Math.random() * 350;
+      e.animate([{ transform: `translate(${cx}px,${cy}px) scale(0) rotate(0deg)`, opacity: 1 }, { transform: `translate(${(cx + x) / 2 + (x - cx) * .3}px,${(cy + y) / 2 + (y - cy) * .3}px) scale(1) rotate(${r * .6}deg)`, opacity: 1, offset: .5 }, { transform: `translate(${x}px,${y + 14}px) scale(0) rotate(${r}deg)`, opacity: .8 }], { duration: ms, delay: t0 + Math.random() * 120, easing: enter, fill: 'both' }); }); }
+
+  /* ---------- show ---------- */
+  let cur = null, lastUse = 0, lastAt = 0;
+  function show(p) {
+    kill(); const q = p.type === 'use' && Date.now() - lastUse < 90000 && lastUse; if (p.type === 'use') lastUse = Date.now(); lastAt = Date.now();
+    const rm = p.reducedMotion ?? MT.still(), mode = rm ? 'static' : p.animationMode || (q ? 'quick' : 'full'), quick = mode === 'quick', run = Slide.armed; Slide.armed = null;
+    const pill = p.type === 'receive' ? `+${fmtN(p.quantity)} ${esc(p.unit || '')}` : p.type === 'use' ? (p.remainingStock != null ? `คงเหลือ <b class="num rn">${fmtN(p.remainingStock)}</b> ${esc(p.unit || '')}` : '') : p.type === 'check' ? (p.quantity ? `ตรวจครบ ${fmtN(p.quantity)} รายการ` : '') : 'รอ Officer รับคำขอ';
+    const e = document.createElement('div'); e.className = 'zp ' + mode; e.innerHTML = `<div class="zp-bg"></div><div class="zp-c" role="status" aria-live="assertive">${scene(p)}<b class="zt">${esc(p.title || TITLE[p.type])}</b><span class="zs">${p.description || ''}</span>${pill ? `<span class="zl ${/^(request|order)$/.test(p.type) ? 'w' : ''}">${pill}</span>` : ''}${p.note ? `<small class="zn">${esc(p.note)}</small>` : ''}</div>`;
+    H.classList.add('zp-on'); document.body.appendChild(e); Sheets.bg('pop', .975); MT.haptic('success');
+    const c = e.querySelector('.zp-c'), g = e.querySelector('.zg'), $1 = s => e.querySelector(s), T = [], at = (ms, f) => T.push(setTimeout(f, ms)), An = [], a = (s, kf, ms, dl = 0, ez = smooth, x) => { const el = typeof s === 'string' ? $1(s) : s; if (el) { const n = el.animate(kf, { duration: ms, delay: dl, easing: ez, fill: 'both', ...x }); An.push(n); return n; } };
+    const o = cur = { e, T, An, p, t: Date.now() }; e.onclick = () => close(o);
+    const catf = f => e.querySelectorAll('.ct img').forEach(i => i.classList.toggle('on', i.dataset.c === f)), layer = (...k) => e.querySelectorAll('.zo>.l').forEach(i => i.classList.toggle('on', k.some(x => i.classList.contains(x))));
+    const END = { receive: () => { layer('b2', 'f2'); catf('carry2'); }, use: () => catf('write2'), check: () => { layer('t3'); catf(p.shift ? 'leap0' : 'thumb1'); }, request: () => catf('send2'), order: () => catf('send2') }[p.type];
+    if (mode === 'static') { END(); a(c, [{ opacity: 0 }, { opacity: 1 }], 160, 0, 'linear'); a('.zp-bg', [{ opacity: 0 }, { opacity: 1 }], 160, 0, 'linear'); at(p.autoDismiss || 3200, () => close(o)); return o; }
+
+    // the slider itself turns into the round base under the picture
+    const k = quick ? .62 : 1, sl = run && run.e, R = sl && sl.getBoundingClientRect(), B = g.querySelector('.bs').getBoundingClientRect(); let mt = 0;
+    if (R && R.width) { sl.style.visibility = 'hidden'; const m = document.createElement('div'); m.className = 'zm'; m.style.cssText = `left:${R.left}px;top:${R.top}px;width:${R.width}px;height:${R.height}px`; m.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.6 4.6L19.5 7"/></svg>'; e.appendChild(m);
+      const cut = (R.width - R.height) / 2, dx = B.left + B.width / 2 - (R.left + R.width / 2), dy = B.top + B.height / 2 - (R.top + R.height / 2), D2 = 370 * (quick ? .85 : 1); mt = D2 - 50;
+      a(m, [{ transform: 'none', clipPath: 'inset(0 0 0 0 round 32px)' }, { transform: 'scale(1.025)', clipPath: 'inset(0 0 0 0 round 32px)', offset: .16 }, { transform: 'none', clipPath: 'inset(0 0 0 0 round 32px)', offset: .26, easing: standard }, { transform: `translate3d(${dx * .12}px,${dy * .14}px,0)`, clipPath: `inset(0 ${cut}px 0 ${cut}px round 32px)`, offset: .62, easing: smooth }, { transform: `translate3d(${dx}px,${dy}px,0) scale(${B.width / R.height},${B.height / R.height})`, clipPath: `inset(0 ${cut}px 0 ${cut}px round 32px)` }], D2, 0, 'linear').onfinish = () => m.remove();
+      a(m.firstChild, [{ transform: `translate3d(${cut + 6}px,0,0)`, opacity: 1 }, { transform: `translate3d(${cut + 6}px,0,0)`, opacity: 1, offset: .5 }, { transform: 'none', opacity: 0 }], D2 * .62, 0, standard); }
+    a('.zp-bg', [{ opacity: 0 }, { opacity: 1 }], 150, 0, standard);
+    a(c, [{ opacity: 0, transform: 'translate3d(0,16px,0) scale(.88)' }, { opacity: 1, transform: 'translate3d(0,-1px,0) scale(1.025)', offset: .62 }, { opacity: 1, transform: 'none' }], 380, 170 * k, smooth);
+    a('.bs', [{ opacity: 0 }, { opacity: 1 }], 60, mt || 200, 'linear'); a('.sh', [{ opacity: 0 }, { opacity: 1 }], 260, 420 * k, 'linear', { fill: 'backwards' }); a('.gl', [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], 420, 300 * k);
+    const s = 300 * k, act = 400 * k, bd = 520 * k; a('.ct', [{ opacity: 0, transform: 'translate3d(0,26px,0) scale(.8)' }, { opacity: 1, transform: 'none' }], 420, s, SP);
+    a('.zt', [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], 260, act); a('.zs', [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], 260, bd); if ($1('.zl')) a('.zl', [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], 320, 600 * k, SP); if ($1('.zn')) a('.zn', [{ opacity: 0 }, { opacity: 1 }], 220, 660 * k);
+    const pop = (sel, dl) => a(sel, [{ opacity: 0, transform: 'scale(.4) rotate(-8deg)' }, { opacity: 1, transform: 'scale(1.08) rotate(3deg)', offset: .6 }, { opacity: 1, transform: 'none' }], 380, dl);
+    let bAt = bd;
+    if (p.type === 'receive') { pop('.zo', s); at(s + 330, () => layer('b1', 'f1')); at(s + 410, () => layer('b2', 'f2'));
+      a('.it', [{ opacity: 0, transform: 'translate3d(0,-86px,0) rotate(-14deg)' }, { opacity: 1, transform: 'translate3d(0,-70px,0) rotate(-10deg)', offset: .2, easing: 'cubic-bezier(.5,0,.9,.5)' }, { opacity: 1, transform: 'translate3d(0,8px,0) rotate(5deg)', offset: .8 }, { opacity: 1, transform: 'none' }], 360, s + 380, 'linear');
+      a('.zo', [{ transform: 'none' }, { transform: 'scale(1.06,.92)', offset: .35 }, { transform: 'scale(.98,1.03)', offset: .7 }, { transform: 'none' }], 240, s + 660, smooth, { fill: 'none' }); a('.fn', [{ opacity: 0, transform: 'translate3d(0,14px,0) scale(.8)' }, { opacity: 1, transform: 'translate3d(0,-6px,0)', offset: .3 }, { opacity: 1, transform: 'translate3d(0,-16px,0)', offset: .75 }, { opacity: 0, transform: 'translate3d(0,-28px,0)' }], 1000, s + 700); at(act + 120, () => catf('carry1')); at(act + 480, () => catf('carry2')); bAt = s + 480; }
+    if (p.type === 'use') { a('.zo', [{ opacity: 0, transform: 'translate3d(0,54px,0) scale(.9)' }, { opacity: 1, transform: 'none' }], 440, s, SP);
+      const f = Math.max(p.full || 0, p.before || 0, 1), v0 = p.before != null ? Math.min(1, p.before / f) : .8, v1 = p.remainingStock != null ? Math.max(.04, Math.min(1, p.remainingStock / f)) : .6, z = v0 - v1 < .14 && v0 > v1 ? Math.min(1, v1 + .14) : v0; a('.lv i', [{ transform: `scaleY(${z})` }, { transform: `scaleY(${v1})` }], quick ? 380 : 620, act + 120);
+      a('.fn', [{ opacity: 0, transform: 'translate3d(0,16px,0) scale(.8)' }, { opacity: 1, transform: 'translate3d(0,-4px,0)', offset: .3 }, { opacity: 1, transform: 'translate3d(0,-14px,0)', offset: .75 }, { opacity: 0, transform: 'translate3d(0,-26px,0)' }], quick ? 800 : 1100, act + 80);
+      a('.cp', [{ opacity: 0, transform: 'translate3d(46px,8px,0) rotate(12deg)' }, { opacity: 1, transform: 'none' }], 360, act, SP); a('.cp .k', [{ clipPath: 'inset(0 0 72% 0)', opacity: 0 }, { clipPath: 'inset(0 0 72% 0)', opacity: 1, offset: .05 }, { clipPath: 'inset(0 0 0 0)', opacity: 1 }], 300, act + 260, standard);
+      const W = ['write1', 'write2', 'write1', 'write0', 'write1', 'write2']; W.slice(quick ? 3 : 0).forEach((w, i) => at(act + 60 + i * 130, () => catf(w)));
+      const r = $1('.rn'); if (r && p.before != null) { const t0 = performance.now() + 560 * k, d = 420, dc = Number.isInteger(p.before) && Number.isInteger(p.remainingStock) ? 1 : 100, st = n => { if (!r.isConnected) return; const x = Math.max(0, Math.min(1, (n - t0) / d)); r.textContent = fmtN(Math.round((p.before + (p.remainingStock - p.before) * (1 - Math.pow(1 - x, 3))) * dc) / dc); if (x < 1) requestAnimationFrame(st); else r.textContent = fmtN(p.remainingStock); }; st(t0 - 1); } }
+    if (p.type === 'check') { a('.zo', [{ opacity: 0, transform: 'rotate(-14deg) scale(.7)' }, { opacity: 1, transform: 'none' }], 440, s, SP); [1, 2, 3].forEach(i => at(act + i * 90, () => layer('t' + i)));
+      a('.pn', [{ opacity: 0, transform: 'translate3d(20px,-20px,0)' }, { opacity: 1, transform: 'none', offset: .2 }, { transform: 'translate3d(2px,22px,0)', offset: .5 }, { opacity: 1, transform: 'translate3d(0,42px,0)', offset: .75 }, { opacity: 1, transform: 'translate3d(58px,20px,0) rotate(8deg)' }], 560, act - 20);
+      a('.zo', [{ transform: 'none' }, { transform: 'translate3d(0,-7px,0) scale(1.03)', offset: .4 }, { transform: 'none' }], 280, act + 320, smooth, { fill: 'none' }); at(act + 60, () => catf('thumb1')); bAt = act + 300;
+      if (p.shift) for (let j = 0; j < 2; j++) ['leap0', 'leap1', 'leap2', 'leap1', 'leap0'].forEach((f, i) => at(act + 700 + j * 470 + [0, 80, 160, 300, 380][i], () => catf(f))); }
+    if (p.type === 'request' || p.type === 'order') { pop('.zo', s); e.querySelectorAll('.it').forEach((x, i) => a(x, [{ opacity: 0, transform: 'translate3d(0,-70px,0) rotate(-20deg)' }, { opacity: 1, transform: 'translate3d(0,-54px,0) rotate(-12deg)', offset: .25, easing: 'cubic-bezier(.5,0,.9,.5)' }, { opacity: 1, transform: 'translate3d(0,5px,0) rotate(3deg)', offset: .8 }, { opacity: 1, transform: 'none' }], 340, s + 200 + i * 90, 'linear'));
+      a('.pl', [{ opacity: 0, transform: 'translate3d(0,0,0) scale(.4) rotate(10deg)' }, { opacity: 1, transform: 'translate3d(8px,-14px,0) scale(.9) rotate(-4deg)', offset: .3 }, { opacity: 1, transform: 'translate3d(28px,-40px,0) scale(1) rotate(-16deg)', offset: .72 }, { opacity: 0, transform: 'translate3d(66px,-62px,0) scale(.8) rotate(-12deg)' }], 980, act + 160, 'cubic-bezier(.4,.1,.5,1)');
+      a('.tr path', [{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .6 }, { clipPath: 'inset(0 0 0 0)', opacity: 0 }], 900, act + 200, 'linear'); ['send1', 'send2', 'send1', 'send0', 'send1', 'send2'].forEach((w, i) => at(act + 60 + i * 110, () => catf(w))); bAt = act + 900; }
+    a('.zb', [{ transform: 'scale(0) rotate(-12deg)' }, { transform: 'scale(1.18) rotate(4deg)', offset: .5 }, { transform: 'scale(.96)', offset: .78 }, { transform: 'none' }], 360, bAt); a('.zb path', [{ strokeDashoffset: 40 }, { strokeDashoffset: 0 }], 220, bAt + 110, standard);
+    if (!quick) { a('.zb .r1', [{ transform: 'none', opacity: .3 }, { transform: 'scale(1.6)', opacity: 0 }], 450, bAt + 300); a('.zb .r2', [{ transform: 'none', opacity: .3 }, { transform: 'scale(2)', opacity: 0 }], 450, bAt + 380); }
+    burst(g, quick ? 0 : MT.low ? 8 : p.shift ? 14 : 12, bAt + 260); if (p.shift) at(act + 1120, () => cur === o && burst(g, MT.low ? 6 : 12, 0));
+    if (!quick) at(1150, () => { if (cur !== o) return; An.push(e.querySelector('.fy').animate([{ transform: 'none' }, { transform: 'translate3d(0,-3px,0)' }], { duration: 900, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }), e.querySelector('.sh').animate([{ transform: 'none', opacity: 1 }, { transform: 'scaleX(.92)', opacity: .62 }], { duration: 900, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })); });
+    at((p.autoDismiss || (quick ? 1450 : p.shift ? 3000 : 2650)) + (run && run.by === 'a11y' ? 2500 : 0), () => close(o)); return o;
+  }
+  function close(o) { if (!o || o.x) return; o.x = 1; if (cur === o) cur = null; o.T.forEach(clearTimeout); const e = o.e, d = { duration: MT.still() ? 120 : 220, easing: MT.out, fill: 'forwards' }; e.style.pointerEvents = 'none'; Sheets.bg('pop', 0);
+    e.querySelectorAll('.zm').forEach(x => x.remove()); e.querySelector('.zp-c').animate(MT.still() ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,12px,0) scale(.96)' }], d); if (!MT.still()) e.querySelector('.fy').animate([{ scale: 1 }, { scale: .92 }], d); e.querySelector('.zp-bg').animate([{ opacity: 1 }, { opacity: 0 }], d);
+    setTimeout(() => { o.An.forEach(x => { try { x.cancel(); } catch (z) { } }); e.remove(); if (!cur) H.classList.remove('zp-on'); if (Toasts.pump) Toasts.pump(); Fresh.play(); if (o.p.onDismiss) o.p.onDismiss(); }, d.duration + 10); }
+  function kill() { if (cur) { cur.T.forEach(clearTimeout); cur.An.forEach(x => { try { x.cancel(); } catch (z) { } }); cur.e.remove(); cur.x = 1; cur = null; } document.querySelectorAll('.zp').forEach(x => x.remove()); }
+
+  /* ---------- Home after the card: only what changed moves ---------- */
+  const Fresh = { old: null, until: 0, KEY: ['.cl-stat .num', '.cl-tag b', '.tsc-n b', '.mo-stk .v>b.num'],
+    snap() { const m = {}; this.KEY.forEach(s => document.querySelectorAll(s).forEach((e, i) => { m[s + i] = e.textContent; })); this.old = { m, who: new Set([...document.querySelectorAll('.cl-who li')].map(l => l.textContent)), it: new Set([...document.querySelectorAll('.mo-sup [data-item],.mo-sup[data-item],[data-item]')].map(x => x.dataset.item)), ok: !!document.querySelector('.cl-tick.ok'), bd: (document.querySelector('.mo-nav [data-tab=shop] i') || {}).textContent || '', tab: MOff.tab }; },
+    play() { const o = this.old; if (!o || MT.still()) { this.old = null; return; } if (MOff._feed === null && MOff.tab === 'home' && Date.now() < this.until) return; let hit = 0;
+      this.KEY.forEach(s => document.querySelectorAll(s).forEach((e, i) => { const a = o.m[s + i], b = e.textContent; if (a === undefined || a === b) return; const x = N(a), y = N(b); hit++; const t0 = performance.now(), st = n => { if (!e.isConnected) return; const k = Math.min(1, (n - t0) / 420); e.textContent = k < 1 ? fmtN(Math.round(x + (y - x) * (1 - Math.pow(1 - k, 3)))) : b; if (k < 1) requestAnimationFrame(st); }; e.textContent = a; requestAnimationFrame(st); }));
+      const W = [...document.querySelectorAll('.cl-who li:not(.more)')], nw = W.filter(l => !o.who.has(l.textContent)); if (nw.length && nw.length < 4) { hit++; const box = W[0].parentElement, h = nw.reduce((s, l) => s + l.offsetHeight, 0); nw.forEach(l => { MT.play(l, [{ opacity: 0, transform: 'translate3d(0,-12px,0)' }, { opacity: 1, transform: 'none' }], 280, smooth, 60); l.animate([{ backgroundColor: l.querySelector('strong.g') ? 'rgba(34,197,94,.26)' : 'rgba(217,58,64,.18)' }, { backgroundColor: 'transparent' }], { duration: 1500, easing: 'ease-out' }); }); W.filter(l => !nw.includes(l)).forEach(l => l.animate([{ transform: `translate3d(0,${-h}px,0)` }, { transform: 'none' }], { duration: 280, easing: smooth })); if (!o.who.size) MT.play(box, [{ opacity: 0, transform: 'translate3d(0,-10px,0)' }, { opacity: 1, transform: 'none' }], 280); }
+      const k = document.querySelector('.cl-tick.ok'); if (k && !o.ok) { hit++; k.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)', offset: .4 }, { transform: 'none' }], { duration: 420, easing: smooth }); MT.play(k.querySelector('b'), [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], 320, SP); k.firstElementChild.animate([{ backgroundColor: 'rgba(120,230,150,.9)' }, {}], { duration: 1300, easing: 'ease-out' }); }
+      const I = [...document.querySelectorAll('.mo-page [data-item]')].filter(x => !o.it.has(x.dataset.item)); if (o.tab === 'shop' && I.length && I.length < 6) { hit++; I.forEach((x, i) => { const c = x.closest('.mo-sup') || x; MT.play(c, [{ opacity: 0, transform: 'translate3d(0,-14px,0) scale(.98)' }, { opacity: 1, transform: 'none' }], 300, smooth, i * 40); }); }
+      const b = document.querySelector('.mo-nav [data-tab=shop] i'); if (b && b.textContent !== o.bd) { hit++; b.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)', offset: .5 }, { transform: 'none' }], { duration: 340, easing: smooth }); }
+      if (hit || Date.now() > this.until) this.old = null; } };
+  const R = MOff.render; let late = 0; MOff.render = function (...a) {
+    // the page behind is redrawn after the main part of the card has played (no hitch on slower phones), or at once when the card is closed
+    if (clay() && cur && Date.now() - cur.t < 1250 && document.querySelector('.mo-page')) { if (!late) { late = 1; const o = cur, f = () => { if (!late) return; if (cur === o && !o.x && Date.now() - o.t < 1250) return void setTimeout(f, 60); late = 0; this.render(); }; setTimeout(f, 60); } return; }
+    late = 0; const r = R.apply(this, a); if (clay()) { idle(preload); if (Fresh.old && !document.querySelector('.zp') && !cur) { if (Date.now() < Fresh.until) setTimeout(() => Fresh.play(), 30); else Fresh.old = null; } } return r; };
+
+  /* ---------- success messages → the card ---------- */
+  const T0 = toast;
+  const from = (run, sub) => { const x = run.ctx || {}, d = { ...x }; Fresh.until = Date.now() + 9000;
+    if (d.type === 'request' || d.type === 'order') { d.description = d.names && d.names.length ? `<nobr>${esc(d.names[0])}</nobr>${d.names.length > 1 ? ` <nobr>และอีก ${d.names.length - 1} รายการ</nobr>` : ''}` : sub; d.note = 'Officer จะได้รับแจ้งเตือน'; } else d.description = d.type === 'receive' && d.name ? `<nobr>${esc(d.name)}</nobr> · <nobr>${esc(Flow.me())}</nobr>` : sub ? String(sub).split(' · ').map(s => `<nobr>${s}</nobr>`).join(' · ') : ''; return d; };
+  const live = () => { const r = Slide.armed; return r && r.ok !== undefined && Date.now() - r.t < 60000 ? r : null; };
+  toast = function (t, e = '', s = 'ok') { const r = clay() && s === 'ok' && live(); if (r && r.kind !== 'check') return void show(from(r, e)); if (s === 'err' || s === 'warn' || (s === 'info' && Slide.armed)) Slide.armed = null; return T0.apply(this, arguments); };
+  if (typeof Chk !== 'undefined') { const D0 = Chk.done; Chk.done = function (ds, who) { if (!clay()) return D0.apply(this, arguments); const t = Flow.team(who), r = live(), miss = (MOff.d && MOff.d.missing_days || []).filter(d => d < App.today && d !== ds && Flow.duty(d).day.includes(t || '-')), x = r ? r.ctx : {}; Fresh.until = Date.now() + 9000;
+    show({ type: 'check', quantity: x.quantity, shift: !miss.length, title: ds === App.today ? '' : 'เช็คของแล้ว!', description: `<nobr>${t ? `กะ ${t} · ` : ''}${esc(who)}</nobr> · <nobr>${new Date().toTimeString().slice(0, 5)} น.</nobr>`, note: miss.length ? `ทีม ${t} ยังมีวันที่ค้างเช็คอีก ${miss.length} วัน` : 'ใช้ทีหลังยังลงเพิ่มได้' }); }; }
+  if (typeof DlvPop !== 'undefined') { const S = DlvPop.show; DlvPop.show = function (n, sub) { if (!clay() || App.officer) return S.apply(this, arguments);
+    if (cur && cur.p.type === 'receive') { const c = cur.e.querySelector('.zp-c'); if (!c.querySelector('.zn')) c.insertAdjacentHTML('beforeend', '<small class="zn">แจ้ง Officer แล้ว</small>'); return; }
+    if (Date.now() - lastAt < 9000) return; const m = /(?:×|· )\s*([\d.,]+)\s*(\S*)/.exec(n) || []; show({ type: 'receive', quantity: N(m[1]) || 1, unit: m[2] || '', illustration: 'i_box', description: esc(n).replace(/\n/g, '<br>'), note: 'แจ้ง Officer แล้ว' }); }; }
+  // remember what Home looked like just before the answer arrives
+  const C0 = context; const ctx = (k, b) => { Fresh.snap(); return C0(k, b); };
+  return { show, close: () => close(cur), context: ctx, preload, Fresh };
+})();
+const PremiumSuccessModal = Success;
 
